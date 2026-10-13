@@ -1,5 +1,8 @@
 export type Excerpt = {id:string; song:string; ja:string; en:string; source:string};
-export type Page = {id:number; chapter:string; title?:string; text:string; kind:string; bg:string; ink:string; accent?:string; lang:'ja'|'en'; excerptId?:string; asset?:string; interaction?:string};
+export type Page = {id:number; chapter:string; title?:string; text:string; kind:string; bg:string; ink:string; accent?:string; lang:'ja'|'en'; excerptId?:string; asset?:string; interaction?:string; originalId?:number; key?:string; layout?:Layout; blocks?:TextBlock[]; chapterNumber?:number};
+export type TextBlock = {role:'excerpt'|'translation'|'original'|'introduction'; text:string; lang:'ja'|'en'; excerptId?:string};
+export type Layout = 'prologue'|'chapter'|'reading-motion'|'reading-shell'|'reading-roots'|'reading-thunder'|'reading-companions'|'response-motion'|'response-shell'|'response-roots'|'response-thunder'|'response-companions'|'epilogue'|'gallery'|'cover'|'back';
+export type Chapter = {number:number; name:string; label:string; opening:number[]; response:number[]; cue:string; motif:string; bg:string; ink:string; accent:string; prose:string};
 export const songTitles: string[] = ["秒針を噛む", "上辺の私自身なんだよ", "奥底に眠るルーツ", "低血ボルト", "蟹しゃぶふぁんく", "よもすがら", "ろんりねす", "残機", "あいつら全員同窓会", "お勉強しといてよ", "勘冴えて悔しいわ", "脳裏上のクラッカー", "MILABO", "嘘じゃない", "綺羅キラー"];
 export const excerpts: Excerpt[] = [
   {
@@ -101,7 +104,7 @@ export const excerpts: Excerpt[] = [
     "source": "lyrics.rtf"
   }
 ];
-export const pages: Page[] = [
+export const originalPages: Page[] = [
   {
     "id": 1,
     "chapter": "PROLOGUE",
@@ -397,7 +400,66 @@ export const pages: Page[] = [
     "lang": "ja"
   }
 ];
+// These original reflections respond to the supplied Chinese MC transcript.
+// They are neither quotations nor claims about the author's biography.
+export const chapters: Chapter[] = [
+ {number:1,name:'秒針を噛む',label:'ENDLESS MOTION',opening:[1],response:[2],cue:'I keep moving.\nI have barely moved.',motif:'STILL / MOVING',bg:'#cef064',ink:'#282039',accent:'#8662ba',prose:`I keep moving because stopping asks something of me that movement does not. There is always another message, another surface to slide past, another small demand arriving before the last one has settled. My hands go forward. The rest of me stays where it was.
+
+Inside my shell, I used to have room for a thought to finish. Now even that quiet fills with signals. I do not need to run faster to answer them. I need a little space in which nothing asks for an answer.
+
+Perhaps I can remain here long enough to notice the difference between passing time and going somewhere. A still page gives me somewhere to begin.`},
+ {number:2,name:'上辺の私自身なんだよ',label:'THE CARAPACE',opening:[3,0],response:[4],cue:'A boundary can\nhold us close.',motif:'SOFT / BOUNDARY',bg:'#252b29',ink:'#eac37d',accent:'#d8b26e',prose:`I need a shell, even when I want to meet you honestly. Without a little distance, every word arrives with its full weight. A feeling offered openly can still burn; closeness can leave me with less of myself to give.
+
+The boundary I carry is not always hard. It can soften, bend, lose its neat outline, like chocolate held too long in a warm hand. It still gives our meeting a shape. I can listen from within it, and let an opening grow slowly.
+
+I do not have to break this shelter to prove that I care. I can keep something safe inside and still turn toward you. There is tenderness in choosing how much to uncover.`},
+ {number:3,name:'奥底に眠るルーツ',label:'INWARD DESCENT',opening:[5],response:[6],cue:'Below the surface,\na thought takes root.',motif:'DOWN / WITHIN',bg:'#88aaca',ink:'#173f37',accent:'#c7afe6',prose:`I let myself sink a little. Above me, movement keeps its familiar pace. Here, a thought can settle without being overtaken by the next one. What looked like going nowhere begins to feel like reaching further into something I could not hear at the surface.
+
+I imagine the soil holding a small, quiet life. Nothing has to announce its growth. Roots travel down and outward while the ground appears unchanged. I can spend time this way too, without making my stillness into another task to complete.
+
+There may be room to breathe in the depth I feared. I stay with that possibility. I do not know where it leads, but I can feel the space around my thoughts widening.`},
+ {number:4,name:'低血ボルト',label:'INNER THUNDER',opening:[7],response:[8],cue:'Something in me\nis still sounding.',motif:'INNER / CURRENT',bg:'#252033',ink:'#ceef77',accent:'#bb97e2',prose:`I think of a shell slowly becoming part of the ground. One day, what held a life may remain only as a trace. Knowing this does not make the present empty. It makes the small force inside it feel worth listening to.
+
+I want a thunder that begins here, within me. It need not be loud enough for everyone to hear. A current can keep moving under a quiet surface, giving me a little more strength without asking the world to supply it all.
+
+Some days I cannot make a clear shape of myself. I can still tend this uneven energy. I do not need to become a different person before something in me is allowed to sound.`},
+ {number:5,name:'ろんりねす',label:'QUIET COMPANIONSHIP',opening:[9],response:[10,11],cue:'I can stay here\nand listen.',motif:'ALONE / TOGETHER',bg:'#e9e2d0',ink:'#426589',accent:'#b49569',prose:`Sometimes I wish the night would stay. A new beginning may be possible, but I am not always ready to step into it. In this darkness, I can stop arranging myself for what comes next. I can breathe without pretending that the day has become easier.
+
+If you are here too, I do not need to pull you toward the morning. I can leave space beside me. Rain, wind, and thunder can pass above us while we speak a little, or say nothing for a while.
+
+I want to listen without turning your words into a problem to solve. Even here, we can share a moment. The depth does not have to empty before there is room for companionship.`}
+];
+const passage = (id:number,lang:'ja'|'en'):TextBlock => {
+ const e=excerpts[id];return {role:lang==='ja'?'excerpt':'translation',text:e[lang],lang,excerptId:e.id};
+};
+const paired = (ids:number[]) => ids.flatMap(id=>[passage(id,'ja'),passage(id,'en')]);
+
+function inserted(id:number,key:string,chapter:Chapter,layout:Layout,blocks:TextBlock[],bg:string,ink:string):Page {
+ return {id,key,chapter:`${chapter.number} · ${chapter.label}`,chapterNumber:chapter.number,layout,blocks,text:blocks.map(b=>b.text).join('\n\n'),kind:'spread',bg,ink,accent:chapter.accent,lang:blocks[0]?.lang??'en'};
+}
+const collected:Page[]=[];
+function keep(start:number,end:number){
+ for(const p of originalPages.slice(start-1,end))collected.push({...p,id:collected.length+1,originalId:p.id,key:`original-${p.id}`});
+}
+keep(1,2);
+for(const ch of chapters){
+ const id=collected.length+1,label=`${ch.number} · ${ch.label}`;
+ collected.push(inserted(id,`chapter-${ch.number}-title`,ch,'chapter',[],ch.bg,ch.ink));
+ collected[collected.length-1].title=ch.name;collected[collected.length-1].lang='ja';
+ collected.push(inserted(id+1,`chapter-${ch.number}-cue`,ch,'chapter',ch.number===5?[passage(12,'en'),passage(13,'ja')]:[],ch.bg,ch.ink));
+ collected[collected.length-1].title=ch.name;collected[collected.length-1].text=ch.cue;
+ keep(3+(ch.number-1)*4,4+(ch.number-1)*4);
+ const mode=['motion','shell','roots','thunder','companions'][ch.number-1];
+ const bg=['#eee6d5','#e4c3cc','#d9e2d8','#252033','#eee6d5'][ch.number-1];
+ const ink=['#282039','#31263e','#173f37','#e2edb5','#31473d'][ch.number-1];
+ const blocks=ch.number===4?[...paired(ch.opening),passage(8,'en')]:paired(ch.number===5?[9,10,11]:ch.opening);
+ collected.push(inserted(collected.length+1,`chapter-${ch.number}-passage`,ch,`reading-${mode}` as Layout,blocks,bg,ink));
+ collected.push(inserted(collected.length+1,`chapter-${ch.number}-reflection`,ch,`reading-${mode}` as Layout,[{role:'original',lang:'en',text:ch.prose}],bg,ink));
+ keep(5+(ch.number-1)*4,6+(ch.number-1)*4);
+}
+keep(23,26);
+export const pages=collected;
 export const lastSpread=pages.length/2+1;
-export const cover:Page={id:0,chapter:'AN ATLAS OF INNER WORLDS',title:'CARAPACE',text:'An Interactive Art Book',kind:'cover',bg:'#234336',ink:'#c7a6e2',accent:'#d8eb81',lang:'en',asset:'shell'};
-export const back:Page={id:pages.length+1,chapter:'THE NIGHT CONTINUES',title:'CARAPACE',text:'',kind:'back',bg:'#234336',ink:'#c7a6e2',lang:'en',asset:'shell'};
+export const cover:Page={id:0,key:'cover',chapter:'AN ATLAS OF INNER WORLDS',title:'CARAPACE',text:'An Interactive Art Book',kind:'cover',bg:'#234336',ink:'#c7a6e2',accent:'#d8eb81',lang:'en',asset:'shell'};
+export const back:Page={id:pages.length+1,key:'back',chapter:'THE NIGHT CONTINUES',title:'CARAPACE',text:'',kind:'back',bg:'#234336',ink:'#c7a6e2',lang:'en',asset:'shell'};
 export const allPages=[cover,...pages,back];

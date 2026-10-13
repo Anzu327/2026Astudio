@@ -30,3 +30,15 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - Do not reuse the same illustration across consecutive spreads. Remove the image or choose a distinct thematic asset; recoloring, rotating or cropping the same source does not resolve repetition. Alternate illustrated spreads with quieter typography where appropriate.
 - For the current repetition cleanup, only remove consecutive duplicate illustrations; do not substitute other images. Keep one illustrated spread from each repeated run, with P17–18 retaining its framed image reference.
 - Default interface is the book alone: no masthead, footer navigation, text-reading mode, or extra motion/text keyboard shortcuts. Keep existing page dragging and arrow-key turning. Readability must be achieved on the printed pages themselves.
+
+## Additive edition after v1.0
+
+- The restored 26-page design is committed and tagged as v1.0. Preserve all 26 original page designs, typography, colors, illustrations, selected text, and visual treatments. Original pages may only receive new sequential page numbers.
+- Expand additively to 46 interior pages: P01–02 prologue; five eight-page chapters at P03–42; P43–44 epilogue; P45–46 the original 15-title collage. Each chapter is a new separator spread, its original opening artwork, a new reading spread, and its original response spread.
+- Original first-person English reflections are an approved exception to the excerpt-only narrative rule. Write 100–140 words per chapter in 2–3 paragraphs; distinguish originals, Japanese excerpts, and direct English translations in the content model.
+- Base reflections on the user-supplied Chinese ACAね MC transcript: apparent motion without progress; information overload; a protective boundary that enables meeting others; inward descent and quiet growth; mortality and self-sustaining inner thunder; remaining in the night to listen and accompany. Do not invent personal history, Japanese MC quotations, or a triumphant recovery ending.
+- New reading spreads need designed editorial composition informed by Paper Mono: staggered starts, nested margins, vertical/horizontal relationships, and quiet paired blocks. Do not simply fill pages with prose, repeat one template, or shrink complete passages into footnotes.
+- New chapter separators contain the complete selected Japanese title, chapter number, a short English cue, and substantial quiet space. They do not replace the existing chapter artwork.
+- Complete new reading text must not cross the spine, be cropped, rotated, or overprinted. Use 34–40px body type on the 900×1240 print canvas with approximately 1.45 line spacing; reflow and edit original prose before reducing readability.
+- Use existing raster assets only on their original pages. No substitute or repeated illustrations on inserted pages. Original print-reference spreads now occupy P13–14, P37–38, and P33–34 respectively.
+- The additive 46-page decision supersedes the earlier 26-page total; existing book-only desktop UI and motion decisions still apply.

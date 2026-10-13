@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import {pages,type Page} from './content';
+import {originalPages,type Page} from './content';
+import {paintEditorial,type EditorialPage} from './editorialPainter';
 export const W=900,H=1240;
 export type PaintState={time:number; approach:number; reduced:boolean};
 type Assets=Record<string,HTMLImageElement>;
@@ -62,6 +63,7 @@ function gallery(c:CanvasRenderingContext2D){
  text(c,'INNER WORLDS / XV',258,935,19,MONO,pink);
 }
 export function paint(page:Page,canvas:HTMLCanvasElement,assets:Assets,state:PaintState){
+ if(page.layout)return paintEditorial(page as EditorialPage,canvas,assets,state);
  const c=canvas.getContext('2d')!;c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.clearRect(0,0,W,H);c.textBaseline='top';c.fillStyle=page.bg;c.fillRect(0,0,W,H);c.fillStyle=page.ink;
  const accent=page.accent??page.ink;outline=page.bg;
  if(page.kind==='cover'){
@@ -72,7 +74,7 @@ export function paint(page:Page,canvas:HTMLCanvasElement,assets:Assets,state:Pai
   text(c,'VOL. 01 / OPEN TO FEEL',52,1158,18,MONO,page.ink);return;
  }
  if(page.kind==='back'){image(c,assets,'shell',305,425,285,270,.65);text(c,'CARAPACE',280,850,59,EN);return;}
- const spread=Math.floor((page.id-1)/2),left=pages[spread*2],right=pages[spread*2+1];
+ const spread=Math.floor(((page.originalId??page.id)-1)/2),left=originalPages[spread*2],right=originalPages[spread*2+1];
  const offset=page.id%2?0:W;
  c.save();c.translate(-offset,0);c.fillStyle=page.ink;
  switch(spread){
