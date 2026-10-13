@@ -1,0 +1,245 @@
+[
+  {
+    "id": 0,
+    "chapter": "AN ATLAS OF INNER WORLDS",
+    "title": "CARA\nPACE",
+    "text": "An Interactive Art Book",
+    "kind": "cover",
+    "bg": "#183B35",
+    "ink": "#B9A2CF",
+    "asset": "shell"
+  },
+  {
+    "chapter": "PROLOGUE",
+    "text": "Sometimes,\nI need a shell\nto keep feeling the world.",
+    "kind": "quiet",
+    "bg": "#E8E9D8",
+    "ink": "#183B35",
+    "asset": "shell",
+    "id": 1
+  },
+  {
+    "chapter": "PROLOGUE",
+    "title": "ABOUT CARAPACE",
+    "text": "CARAPACE is an interactive art book about self-protection, solitude, stillness, and companionship, inspired by ZUTOMAYO.\n\nTurn the pages. Look closely. Stay awhile. Enter the inner world held by the shell.\n\nThere is no destination you must reach.",
+    "kind": "intro",
+    "bg": "#E8E9D8",
+    "ink": "#183B35",
+    "id": 2
+  },
+  {
+    "chapter": "I · ENDLESS MOTION",
+    "title": "秒針を\n噛む",
+    "text": "",
+    "kind": "chapter",
+    "bg": "#B1C5AC",
+    "ink": "#183B35",
+    "id": 3
+  },
+  {
+    "chapter": "I · ENDLESS MOTION",
+    "title": "NOW\nHERE",
+    "text": "Turning pages\nis not always moving forward.",
+    "kind": "type",
+    "bg": "#E8E9D8",
+    "ink": "#183B35",
+    "id": 4
+  },
+  {
+    "chapter": "I · ENDLESS MOTION",
+    "text": "I divide each day\ninto countless refreshes.\nEach time, I believe\nthe next page will be different.",
+    "kind": "stream",
+    "bg": "#E8E9D8",
+    "ink": "#183B35",
+    "id": 5
+  },
+  {
+    "chapter": "I · ENDLESS MOTION",
+    "title": "AGAIN",
+    "text": "",
+    "kind": "again",
+    "bg": "#B1C5AC",
+    "ink": "#183B35",
+    "asset": "shell",
+    "interaction": "fade",
+    "id": 6
+  },
+  {
+    "chapter": "II · THE CARAPACE",
+    "title": "上辺の\n私自身\nなんだよ",
+    "text": "",
+    "kind": "chapter",
+    "bg": "#B9A2CF",
+    "ink": "#183B35",
+    "id": 7
+  },
+  {
+    "chapter": "II · THE CARAPACE",
+    "title": "CARAPACE",
+    "text": "01 / CARAPACE\n02 / FRACTURE\n03 / INNER CHAMBER",
+    "kind": "specimen",
+    "bg": "#E8E9D8",
+    "ink": "#183B35",
+    "asset": "shell",
+    "id": 8
+  },
+  {
+    "chapter": "II · THE CARAPACE",
+    "text": "Not every silence\nmeans refusal.\n\nSometimes, I only need\nto hold myself together.",
+    "kind": "quiet",
+    "bg": "#E8E9D8",
+    "ink": "#183B35",
+    "asset": "interior",
+    "id": 9
+  },
+  {
+    "chapter": "II · THE CARAPACE",
+    "text": "Protecting myself\ndoes not mean keeping you away.",
+    "kind": "reveal",
+    "bg": "#183B35",
+    "ink": "#E8E9D8",
+    "asset": "interior",
+    "interaction": "approach",
+    "id": 10
+  },
+  {
+    "chapter": "III · INWARD DESCENT",
+    "title": "奥底に\n眠る\nルーツ",
+    "text": "",
+    "kind": "chapter",
+    "bg": "#183B35",
+    "ink": "#B9A2CF",
+    "asset": "roots",
+    "id": 11
+  },
+  {
+    "chapter": "III · INWARD DESCENT",
+    "title": "BE\nLOW",
+    "text": "Some things become visible\nonly when we sink below.",
+    "kind": "type",
+    "bg": "#101713",
+    "ink": "#B9A2CF",
+    "asset": "roots",
+    "id": 12
+  },
+  {
+    "chapter": "III · INWARD DESCENT",
+    "text": "The things left unsaid\nhave grown roots in the deep.",
+    "kind": "immersive",
+    "bg": "#101713",
+    "ink": "#E8E9D8",
+    "asset": "roots",
+    "id": 13
+  },
+  {
+    "chapter": "III · INWARD DESCENT",
+    "text": "I have not disappeared.\nFor now, I am simply\nsomewhere deeper.",
+    "kind": "sink",
+    "bg": "#101713",
+    "ink": "#E8E9D8",
+    "asset": "shell",
+    "interaction": "sink",
+    "id": 14
+  },
+  {
+    "chapter": "IV · INNER THUNDER",
+    "title": "低血\nボルト",
+    "text": "VOLT",
+    "kind": "chapter",
+    "bg": "#241d30",
+    "ink": "#B9A2CF",
+    "id": 15
+  },
+  {
+    "chapter": "IV · INNER THUNDER",
+    "text": "There is no sun inside.\nOnly a small current\nthat has not gone out.",
+    "kind": "quiet",
+    "bg": "#101713",
+    "ink": "#B9A2CF",
+    "asset": "shell",
+    "id": 16
+  },
+  {
+    "chapter": "IV · INNER THUNDER",
+    "text": "No one heard it.\nThat does not mean\nit never happened.\n\nSmall things\ncan gather strength.",
+    "kind": "quiet",
+    "bg": "#101713",
+    "ink": "#B9A2CF",
+    "id": 17
+  },
+  {
+    "chapter": "IV · INNER THUNDER",
+    "title": "THUN\nDER",
+    "text": "I am not waiting for daylight.",
+    "kind": "thunder",
+    "bg": "#101713",
+    "ink": "#B9A2CF",
+    "interaction": "glow",
+    "id": 18
+  },
+  {
+    "chapter": "V · FOSSIL MEMORIES",
+    "title": "ろんり\nねす",
+    "text": "",
+    "kind": "chapter",
+    "bg": "#8b9e89",
+    "ink": "#183B35",
+    "asset": "fossils",
+    "id": 19
+  },
+  {
+    "chapter": "V · FOSSIL MEMORIES",
+    "title": "A\nLONE",
+    "text": "I like the night.\nThe world stops asking for an answer.",
+    "kind": "type",
+    "bg": "#183B35",
+    "ink": "#B9A2CF",
+    "id": 20
+  },
+  {
+    "chapter": "V · FOSSIL MEMORIES",
+    "text": "Solitude can have warmth.\nNo explanation needed.\nJust quietly existing.",
+    "kind": "quiet",
+    "bg": "#E8E9D8",
+    "ink": "#183B35",
+    "asset": "shell",
+    "id": 21
+  },
+  {
+    "chapter": "V · FOSSIL MEMORIES",
+    "text": "Someone was here.\nSomeone is still here.\nWe do not know each other’s names.",
+    "kind": "immersive",
+    "bg": "#101713",
+    "ink": "#E8E9D8",
+    "asset": "fossils",
+    "id": 22
+  },
+  {
+    "chapter": "EPILOGUE",
+    "title": "THE NIGHT CONTINUES",
+    "text": "We can each remain silent,\nand still share the same water.",
+    "kind": "quiet",
+    "bg": "#B1C5AC",
+    "ink": "#183B35",
+    "asset": "shell",
+    "id": 23
+  },
+  {
+    "chapter": "EPILOGUE",
+    "text": "Even when we do nothing,\nthe world keeps changing.\n\nStay a little longer,\nif you wish.",
+    "kind": "quiet",
+    "bg": "#E8E9D8",
+    "ink": "#183B35",
+    "id": 24
+  },
+  {
+    "id": 25,
+    "chapter": "THE NIGHT CONTINUES",
+    "title": "CARAPACE",
+    "text": "",
+    "kind": "back",
+    "bg": "#183B35",
+    "ink": "#B9A2CF",
+    "asset": "shell"
+  }
+]
