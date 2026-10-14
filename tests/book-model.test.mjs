@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {build,transform} from 'esbuild';
-import {readFile} from 'node:fs/promises';
 const bundled=await build({entryPoints:['src/paperGeometry.ts'],bundle:true,platform:'node',format:'esm',write:false});
 const geometry=await import('data:text/javascript;base64,'+Buffer.from(bundled.outputFiles[0].text).toString('base64'));
-const content=await transform(await readFile('src/content.ts','utf8'),{loader:'ts',format:'esm'});
+const contentBundle=await build({entryPoints:['src/content.ts'],bundle:true,platform:'node',format:'esm',write:false});
+const content={code:contentBundle.outputFiles[0].text};
 const {allPages,pages,lastSpread,excerpts,songTitles,chapters,originalPages}=await import('data:text/javascript;base64,'+Buffer.from(content.code).toString('base64'));
 test('all 46 content pages remain between cover and back cover',()=>{assert.equal(pages.length,46);assert.deepEqual(allPages.map(p=>p.id),Array.from({length:48},(_,i)=>i));});
 test('inspiration attribution occurs only in the introduction',()=>{assert.deepEqual(allPages.filter(p=>(p.text+p.title).includes('ZUTOMAYO')).map(p=>p.id),[2]);});
@@ -54,14 +54,16 @@ test('closed-cover endpoints and their stationary underpage share the same movin
 });
 
 
-test('all original pages retain their complete v1.0 content and original order',async()=>{
+test('all original pages retain v1.0 content and order with authorized chapter and prologue recoloring',async()=>{
  const {execFileSync}=await import('node:child_process');
  const saved=await transform(execFileSync('git',['show','v1.0:src/content.ts'],{encoding:'utf8'}),{loader:'ts',format:'esm'});
  const baseline=await import('data:text/javascript;base64,'+Buffer.from(saved.code).toString('base64'));
  assert.deepEqual(originalPages,baseline.pages);
  const retained=pages.filter(p=>p.originalId);
  assert.deepEqual(retained.map(p=>p.originalId),Array.from({length:26},(_,i)=>i+1));
- for(const p of retained){const {id,originalId,key,...rest}=p;const {id:oldId,...old}=baseline.pages[originalId-1];assert.deepEqual(rest,old);}
+ for(const p of retained){const {id,originalId,key,...rest}=p;const {id:oldId,...old}=baseline.pages[originalId-1];
+  if(originalId<=22||originalId>=25){for(const key of ['bg','ink','accent']){delete rest[key];delete old[key];}}
+  assert.deepEqual(rest,old);}
 });
 test('five independent separators and reading spreads are inserted around original art',()=>{
  for(const ch of chapters){const group=pages.slice(2+(ch.number-1)*8,10+(ch.number-1)*8);
@@ -79,4 +81,26 @@ test('five original English reflections respect the agreed length and paragraph 
  for(const ch of chapters){const count=ch.prose.split(/\s+/).length;assert.ok(count>=100&&count<=140,`${ch.number}: ${count}`);assert.equal(ch.prose.split('\n\n').length,3);}
  assert.equal(pages.flatMap(p=>p.blocks??[]).filter(b=>b.role==='original').length,5);
 });
-test('inserted pages add no repeated illustrations',()=>{assert.ok(pages.filter(p=>p.layout).every(p=>!p.asset));});
+test('prose reading spreads remain free of added illustrations',()=>{assert.ok(pages.filter(p=>p.layout?.startsWith('reading-')).every(p=>!p.asset));});
+
+// Visual revision may change chapter color and imagery, never the edition's text or layout.
+test('the visual revision preserves v2.0 content with authorized colors and cover imagery',async()=>{
+ const {execFileSync}=await import('node:child_process');
+ const saved=await transform(execFileSync('git',['show','74aa279:src/content.ts'],{encoding:'utf8'}),{loader:'ts',format:'esm'});
+ const baseline=await import('data:text/javascript;base64,'+Buffer.from(saved.code).toString('base64'));
+ const withoutColor=value=>{const copy={...value};for(const key of ['bg','ink','accent'])delete copy[key];if(copy.kind==='cover'||copy.kind==='back')delete copy.asset;return copy;};
+ assert.deepEqual(allPages.map(withoutColor),baseline.allPages.map(withoutColor));
+ assert.deepEqual(chapters.map(withoutColor),baseline.chapters.map(withoutColor));
+ for(const p of pages.filter(p=>p.id>42&&p.id!==45&&p.id!==46))assert.deepEqual(p,baseline.allPages[p.id]);
+});
+test('chapter body text has strong paper contrast and illustrations are distinct',async()=>{
+ const bundled=await build({entryPoints:['src/chapterVisuals.ts'],bundle:true,platform:'node',format:'esm',write:false});
+ const {chapterVisuals}=await import('data:text/javascript;base64,'+Buffer.from(bundled.outputFiles[0].text).toString('base64'));
+ const luminance=hex=>{const channels=hex.slice(1).match(/../g).map(v=>parseInt(v,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return channels[0]*.2126+channels[1]*.7152+channels[2]*.0722;};
+ for(const p of pages.filter(p=>p.id>=3&&p.id<=42)){const a=luminance(p.bg),b=luminance(p.ink);assert.ok((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5,`Page ${p.id} has insufficient contrast`);}
+ assert.equal(new Set(chapterVisuals.map(v=>v.asset)).size,5);
+ assert.equal(new Set(chapterVisuals.map(v=>v.separatorAsset)).size,5);
+ assert.ok(chapterVisuals.every(v=>v.separatorAsset!==v.asset&&v.separatorAsset!==v.openingAsset));
+ assert.equal(new Set(chapterVisuals.map(v=>v.album)).size,4);
+ assert.equal(chapterVisuals[2].album,chapterVisuals[4].album);
+});

@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>CARAPACE — separator comparison</title>
+<style>body{margin:0;padding:24px;background:#101713;color:#eee6d5;font:14px system-ui}h1{font-size:20px}.row{margin:32px 0}.pair{display:grid;grid-template-columns:1fr 1fr;gap:24px}.pair canvas{width:100%;height:auto}.caption{padding:8px 0}pre{white-space:pre-wrap}</style>
+<h1>Chapter openings · before / current</h1><p>Same 1800 × 1240 print canvas, fonts, text and page state. Only the authorized imagery and print treatment change.</p><section id="comparisons"></section><pre id="status">Loading</pre>
+<script type="module">
+import {pages} from '/src/content.ts';
+import {paint,loadAssets,W,H} from '/src/painter.ts';
+import {paint as beforePaint} from '/qa/separator-reference/painter.ts';
+const assets=await loadAssets(),failures=[];
+for(const spread of [2,6,10,14,18,15]){
+ const group=pages.slice((spread-1)*2,spread*2),row=document.createElement('article');row.className='row';
+ row.innerHTML=`<h2>P${group[0].id}–${group[1].id}</h2><div class="pair"></div>`;
+ for(const [name,renderer] of [['Before',beforePaint],['Current',paint]]){
+  const wrapper=document.createElement('div'),spreadCanvas=document.createElement('canvas');spreadCanvas.width=W*2;spreadCanvas.height=H;
+  for(const [i,p] of group.entries()){const pageCanvas=document.createElement('canvas');pageCanvas.width=W;pageCanvas.height=H;try{renderer(p,pageCanvas,assets,{time:20,approach:1,reduced:true});}catch(e){failures.push(String(e));}spreadCanvas.getContext('2d').drawImage(pageCanvas,i*W,0);}
+  const caption=document.createElement('div');caption.className='caption';caption.textContent=name;wrapper.append(caption,spreadCanvas);row.querySelector('.pair').append(wrapper);
+ }
+ document.querySelector('#comparisons').append(row);
+}
+document.querySelector('#status').textContent=JSON.stringify({comparisons:6,failures},null,2);
+</script></html>

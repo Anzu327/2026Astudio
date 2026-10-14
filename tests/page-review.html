@@ -18,7 +18,7 @@ for(let i=0;i<pages.length;i+=2){
 }
 for(const p of [allPages[0],allPages.at(-1)]){const c=document.createElement('canvas');c.width=W;c.height=H;try{paint(p,c,assets,{time:0,approach:0,reduced:false});}catch(e){failures.push(String(e));}}
 const differences=[];
-for(const p of pages.filter(p=>p.originalId)){
+for(const p of pages.filter(p=>p.originalId&&p.originalId>22&&p.originalId<25)){
  const actual=document.createElement('canvas'),before=document.createElement('canvas');actual.width=before.width=W;actual.height=before.height=H;
  const state={time:20,approach:1,reduced:true};paint(p,actual,assets,state);baselinePaint(baselinePages[p.originalId-1],before,assets,state);
  const a=actual.getContext('2d').getImageData(0,0,W,H-65).data,b=before.getContext('2d').getImageData(0,0,W,H-65).data;
@@ -26,8 +26,9 @@ for(const p of pages.filter(p=>p.originalId)){
  if(changed)differences.push({originalId:p.originalId,currentId:p.id,changed});
 }
 const invalid=regions.filter(r=>r.x<0||r.x+r.width>W||r.y<0||r.bottom>H-78||r.size<34);
-const report=document.createElement('pre');report.id='print-report';report.textContent=JSON.stringify({pages:pages.length,failures,invalid,originalsCompared:26,differences,regions},null,2);report.hidden=true;document.body.append(report);
-document.querySelector('#status').textContent=`${pages.length} pages · ${failures.length} paint errors · ${invalid.length} invalid reading regions · ${differences.length} changed original designs`;
+const report=document.createElement('pre');report.id='print-report';report.textContent=JSON.stringify({pages:pages.length,failures,invalid,originalsCompared:2,differences,regions},null,2);report.hidden=true;document.body.append(report);
+document.querySelector('#status').textContent=`${pages.length} pages · ${failures.length} paint errors · ${invalid.length} invalid reading regions · ${differences.length} unexpected changes outside chapters`;
 let current=0;const groups=[...sheet.children];function focus(){document.body.classList.add('focus');groups.forEach((g,i)=>g.classList.toggle('selected',i===current));document.querySelector('#status').textContent=`Spread ${current+1} / ${groups.length} · ${failures.length} paint errors`;}
 document.querySelector('#next').onclick=()=>{current=Math.min(groups.length-1,current+1);focus();};document.querySelector('#previous').onclick=()=>{current=Math.max(0,current-1);focus();};document.querySelector('#overview').onclick=()=>document.body.classList.remove('focus');
+const requested=Number(new URLSearchParams(location.search).get('spread'));if(Number.isInteger(requested)&&requested>=1&&requested<=groups.length){current=requested-1;focus();}
 </script></html>

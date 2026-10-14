@@ -1,5 +1,17 @@
 # Prototype Instructions
 
+## Scoped monochrome editorial revision
+
+- P01–02 and P17–18 (ON YOUR SIDE) use warm off-white paper and near-black ink, informed by the supplied asymmetric editorial poster references. This supersedes palette/composition preservation for these four pages only.
+- Retain the existing prologue shell illustration as a monochrome print; no added imagery on P17–18. Preserve every complete Japanese passage and English translation, existing fonts, page order and book interaction.
+- Use strong display/body hierarchy, staggered alignment and quiet space. Replace rotated scattered glyphs with upright type. Complete body text stays unrotated, uncropped and outside the spine, at 36–40px with approximately 1.45 leading on the 900×1240 canvas.
+
+## Paper Mono colored accompaniment revision
+
+- P17–18 now supersedes its monochrome revision: follow the supplied Paper Mono blue/ochre halftone page, with pale ivory paper, blue repeated display words, pale gold botanical raster background and fine text overprinting clipped inside display letters. P01–02 remains monochrome.
+- Use the book's own 味方 / on your side wording; never copy the reference's ohno / paper mono demonstration text or code. The public reference implementation uses frozen PNG page typography, so adapt its visual printing logic to this book's canvas instead of claiming to reuse editable reference layout code.
+- Complete Japanese and English passages remain independently readable in opaque, high-contrast quiet regions; experimental type is decorative. The supplied reference authorizes bold Paper Mono display type for this spread. Preserve page order and all book interactions.
+
 Run the local server yourself and open the preview in the browser available to this environment. Do not give the user server-start instructions when you can run it.
 
 Before making substantial visual changes, use the Product Design plugin's `get-context` skill when the visual source is unclear or no longer matches the current goal. When the user gives durable prototype-specific design feedback, preferences, or decisions, record them in `AGENTS.md`.
@@ -42,3 +54,48 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - Complete new reading text must not cross the spine, be cropped, rotated, or overprinted. Use 34–40px body type on the 900×1240 print canvas with approximately 1.45 line spacing; reflow and edit original prose before reducing readability.
 - Use existing raster assets only on their original pages. No substitute or repeated illustrations on inserted pages. Original print-reference spreads now occupy P13–14, P37–38, and P33–34 respectively.
 - The additive 46-page decision supersedes the earlier 26-page total; existing book-only desktop UI and motion decisions still apply.
+
+
+## Album-informed visual edition after v2.0
+
+- The pre-visual-revision 46-page edition is saved in commit `74aa279`, message `v2.0`. No tag or push is requested.
+- P03–42 may change paper, ink, accent colors and chapter illustrations to reflect each main song's first-release standard-edition album jacket. This explicitly supersedes the earlier original-color and original-illustration preservation rules for these chapter pages only. All text, typography, compositions, page order and book interaction stay intact. Covers, prologue, epilogue and title collage stay unchanged.
+- Sources: 秒針を噛む → 正しい偽りからの起床; 上辺の私自身なんだよ → 沈香学; 奥底に眠るルーツ and ろんりねす → ぐされ; 低血ボルト → 朗らかな皮膚とて不服.
+- Album elements must merge organically through shared contours, growth and material. Do not rigidly nest a literal album object inside an unchanged shell or paste symbols onto it. Shell silhouettes may be redesigned to support this fusion. Keep flat hand-drawn screen-print texture and gentle botanical subject matter.
+- Five chapters need distinct illustrations, including distinct downward roots and quiet-companionship imagery for the two ぐされ chapters. Inserted reading and separator pages retain their quiet editorial composition without added illustrations.
+- A few original response pages may carry sparse album-related background texture at low opacity, subordinate to the printed content. Complete selected passages retain opaque, high-contrast reading regions.
+- Album vocabulary must also be visible on typography-led artwork where relevant. P29–30 needs recognizable CRT/pixel-print elements, not only purple/green colors: fuse stepped print rims with the existing display letterforms and add sparse distinct scanline/current artwork. Preserve the original fonts and complete selected passages; never repeat the P33–34 illustration here.
+- Each chapter separator (P03–04, P11–12, P19–20, P27–28, P35–36) now needs its own album-informed raster decoration, beyond recoloring. Keep complete Japanese titles, chapter numbers, cues, fonts and substantial quiet space. This supersedes the earlier no-illustration rule for separator pages; prose reading pages remain free of added imagery. Use distinct open lunar engraving, mountain/cloud contours, descending chain roots, pixel currents and horizontal paired hinge/ring imagery respectively. No repeated main-artwork assets or rigidly nested album objects.
+
+## Dense closing collage revision
+
+- P45–46 may be recomposed as a dense song-title collage, superseding the earlier preservation rule for this spread only. Retain all 15 supplied ZUTOMAYO song titles and add verified official titles (currently 42 total), each appearing exactly once across the entire closing spread, and tightly interlock upright vertical and horizontal type at varied scales and serif faces. Avoid large internal gaps; retain book-only interaction.
+
+- Closing collage P45–46 has no printed page numbers. Fill the former bottom numbering margin with type, retaining only a narrow trim-safe edge. Use neutral warm off-white paper and closely related charcoal ink tones instead of lime paper and contrasting green/purple/pink type. This explicitly supersedes palette preservation for these two pages only.
+
+- Use the earlier compact single-line horizontal / upright vertical collage as the closing layout reference, with smaller type and modestly more breathing room. Do not fill the spread by enlarging or wrapping only 15 titles. Expanded titles are sourced from official album track lists; alternate recordings do not count as unique songs.
+
+## P37–38 official-jacket editorial revision
+
+- P37–38 (original P19–20, ろんりねす) now uses warm white paper, deep blue type and original-color crops of the official ぐされ standard-edition jacket. This scoped revision supersedes earlier composition and illustration preservation for these two pages only.
+- Follow the supplied blue/white editorial poster: asymmetric quiet space, small image crop matrix, large continuous jacket image divided by white gutters, upright vertical Japanese title and two horizontal alone / together words. Do not copy the reference poster's text or imagery.
+- Preserve complete Japanese and English passages, existing fonts, page numbers and book interactions. Complete passages remain on separate opaque quiet regions at 38–40px with approximately 1.45 leading. Other pages stay unchanged.
+- Source: https://zutomayo.net/release/16/ ; standard-edition image https://zutomayo.net/upload/DISCOGRAPHY/16/5fa3f3c654836.jpeg ; local asset public/assets/gusare-jacket.jpg (680×680).
+
+- P37–38 typography refinement: closely follow the supplied poster's actual type anatomy and placements, not only its grid. Use thin unoutlined Mincho Japanese and light book-serif English, a top Japanese horizontal headline, narrow blue vertical Japanese columns in the left white margin, small complete English reading copy below, white vertical/horizontal text over the right image field, and large upright Japanese display fragments below. This supersedes the earlier large isolated vertical title / two standalone English-word arrangement for this spread only. Preserve the original complete text in opaque quiet regions; image-overprinted repeats are decorative.
+
+
+## Hong Kong portrait-poster cover revision
+
+- Cover and back cover now follow the 1080×1350 ZUTOMAYO 2026 Hong Kong ZOMBIE CRAB LABO portrait poster: https://cdn.art-mate.net/uploads/artmate/202512/20251217_152254_Y4QdvQVBnG_p.jpg . Saved reference: docs/references/zutomayo-hk-2026-portrait.jpg. This supersedes cover/back preservation only; all 46 interior pages stay unchanged.
+- Use the original poster as the image-edit source, retaining its misty photographic forest, mint-to-dark-green field, fine grid, grain, lavender broken ring and bone-white ornamental type/ribbons. Replace the central cemetery imagery with a protective carapace organically fused with seaweed, descending roots and inner water currents. No zombie hands, tombstones, organs or flesh.
+- Keep the 900×1240 canvas. The full single-line CARAPACE title, AN ATLAS OF INNER WORLDS subtitle, An Interactive Art Book and VOL. 01 / OPEN TO FEEL remain live Canvas typography. Remove original event wording, dates, ticket prices and sponsor logos.
+- Back cover uses a quiet forest field with a partial rim/root composition entering from the edge, without repeating the central shell, and THE NIGHT CONTINUES / CARAPACE typography. Preserve book-only desktop UI and every existing turn interaction.
+
+- Cover refinement: move the title and visual composition down to reduce top-heavy balance. Live cover/back typography needs a mildly softened, distressed ink impression rather than crisp digital type. Central cover illustration must match the earlier flat hand-drawn screen-print shell/plant assets: continuous gentle silhouette, solid ink fields, hatching and halftone; no realistic fragmented, porous, cavernous or disturbing shell texture.
+
+- Remove all remaining large HONG KONG ornamental letterforms from the cover artwork, including the upper left/right stretched ivory glyphs. Preserve the ring and nonverbal ribbons; fill their footprints with matching forest and fog.
+
+## Prologue name interaction
+
+- On P02, hovering ZUTOMAYO disperses its printed ink into particles and reforms the complete Japanese name ずっと真夜中でいいのに。. Leaving reverses the morph. Keep the surrounding introduction and page layout intact; use the existing page surface so the effect follows book geometry. Reduced-motion mode changes the name directly.

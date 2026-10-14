@@ -1,4 +1,5 @@
 import {chapters,type Page as BookPage,type TextBlock,type Layout} from './content';
+import {chapterVisuals} from './chapterVisuals';
 export type EditorialPage=BookPage & {layout:Layout;blocks:TextBlock[];chapterNumber:number};
 type Page=EditorialPage;
 export const W=900,H=1240;
@@ -7,11 +8,12 @@ type Assets=Record<string,HTMLImageElement>;
 let outline='#183b35';
 const JP='"Noto Serif JP", serif',KAI='Kaisei, serif',SHIP='Shippori, serif',ZEN='"Zen Old", serif',EN='Bodoni, serif',BODY='Cormorant, serif',MONO='Paper, monospace';
 function text(c:CanvasRenderingContext2D,t:string,x:number,y:number,size:number,font=EN,color?:string,angle=0){c.save();if(color)c.fillStyle=color;c.translate(x,y);c.rotate(angle);c.font=`${size}px ${font}`;if(size>=65){c.strokeStyle=outline;c.lineWidth=Math.max(1.5,size*.022);c.lineJoin='round';c.strokeText(t,0,0);}c.fillText(t,0,0);c.restore();}
-function paragraph(c:CanvasRenderingContext2D,t:string,x:number,y:number,width:number,size:number,font=BODY,leading=1.35){
+function paragraph(c:CanvasRenderingContext2D,t:string,x:number,y:number,width:number,size:number,font=BODY,leading=1.35,knockout=false){
  c.save();c.font=`${size}px ${font}`;let yy=y;
+ const print=(line:string)=>{if(knockout){c.strokeStyle=outline;c.lineWidth=size*.07;c.lineJoin='round';c.strokeText(line,x,yy);}c.fillText(line,x,yy);};
  for(const p of t.split('\n')){const tokens=/[\u3040-\u30ff]/.test(p)?[...p]:p.match(/\S+\s*|\s+/g)??[''];let line='';
-  for(const token of tokens){if(c.measureText(line+token).width>width&&line&&!/[、。！？）」』]/.test(token)){c.fillText(line.trimEnd(),x,yy);yy+=size*leading;line=token.trimStart();}else line+=token;}
-  c.fillText(line.trimEnd(),x,yy);yy+=size*leading;
+  for(const token of tokens){if(c.measureText(line+token).width>width&&line&&!/[、。！？）」』]/.test(token)){print(line.trimEnd());yy+=size*leading;line=token.trimStart();}else line+=token;}
+  print(line.trimEnd());yy+=size*leading;
  }c.restore();return yy;
 }
 /** Upright Japanese glyphs; long sound marks and brackets rotate as in tategaki. */
@@ -30,7 +32,7 @@ function block(c:CanvasRenderingContext2D,p:Page,b:TextBlock,x:number,y:number,w
  regions.push({page:p.id,role:b.role,size,x,y,width,bottom:y+height});return y+height;
 }
 function rule(c:CanvasRenderingContext2D,p:Page,x:number,y:number,width:number){c.save();c.strokeStyle=p.ink;c.globalAlpha=.35;c.lineWidth=1;c.beginPath();c.moveTo(x,y);c.lineTo(x+width,y);c.stroke();c.restore();}
-function label(c:CanvasRenderingContext2D,p:Page,t:string,x=80,y=82){text(c,t,x,y,18,MONO,p.ink);}
+function label(c:CanvasRenderingContext2D,p:Page,t:string,x=80,y=82){if(p.layout==='chapter'){c.save();c.font=`18px ${MONO}`;c.strokeStyle=p.bg;c.lineWidth=2.5;c.strokeText(t,x,y);c.restore();}text(c,t,x,y,18,MONO,p.ink);}
 function pair(c:CanvasRenderingContext2D,p:Page,x:number,y:number,width:number,size=38){
  for(const b of p.blocks){y=block(c,p,b,x,y,width,b.lang==='ja'?size:size+1)+32;if(b.role==='translation')y+=25;}return y;
 }
@@ -50,8 +52,22 @@ function original(c:CanvasRenderingContext2D,p:Page){
  if(total()>available)throw new Error(`Reflection needs editorial shortening on page ${p.id}`);
  parts.forEach((t,i)=>{y=block(c,p,{...b,text:t},xs[i],y,widths[i],size,leading)+32;});
 }
-function chapter(c:CanvasRenderingContext2D,p:Page){
+function separatorArtwork(c:CanvasRenderingContext2D,p:Page,assets:Assets){
+ const image=assets[chapterVisuals[p.chapterNumber-1].separatorAsset];if(!image)return;
+ const scale=Math.min(W*2/image.width,H/image.height),offset=p.id%2?0:W;
+ c.save();c.beginPath();c.rect(0,145,W,H-225);c.clip();
+ c.globalAlpha=[.78,.64,.54,.6,.62][p.chapterNumber-1];
+ if(p.chapterNumber===3){
+  // Keep two complete root fragments on their own pages, without severing a
+  // chain at the spine or sending the right fragment through the cue.
+  if(p.id%2){const sy=image.height*.6,sw=image.width*.35,sh=image.height-sy,fit=445/sh;c.drawImage(image,0,sy,sw,sh,-50,H-523,sw*fit,445);}
+  else {const sx=image.width*.3,sw=image.width-sx,fit=445/image.height;c.drawImage(image,sx,0,sw,image.height,W-sw*fit-25,145,sw*fit,445);}
+ }else c.drawImage(image,-offset,(H-image.height*scale)/2,image.width*scale,image.height*scale);
+ c.restore();
+}
+function chapter(c:CanvasRenderingContext2D,p:Page,assets:Assets){
  const ch=chapters[p.chapterNumber-1];
+ separatorArtwork(c,p,assets);
  label(c,p,`CHAPTER ${String(ch.number).padStart(2,'0')}`);rule(c,p,80,123,740);
  if(p.id%2){
   const titles=['秒針を\n噛む','上辺の\n私自身\nなんだよ','奥底に\n眠るルーツ','低血\nボルト','ろんりねす'];
@@ -60,7 +76,9 @@ function chapter(c:CanvasRenderingContext2D,p:Page){
   label(c,p,ch.motif,80,1090);
  }else{
   c.save();c.globalAlpha=.16;text(c,String(ch.number).padStart(2,'0'),80,190,230,EN,p.ink);c.restore();
-  paragraph(c,ch.cue,110,650,670,60,BODY,1.3);
+  // Paper-colored glyph knockouts preserve legibility without chopping the art
+  // into a rectangular blank panel around the cue.
+  paragraph(c,ch.cue,110,650,670,60,BODY,1.3,true);
   if(ch.number===5){let y=970;for(const b of p.blocks)y=block(c,p,b,110,y,670,34,1.35)+20;}
   else label(c,p,ch.motif,110,1020);
  }
@@ -86,9 +104,9 @@ function reading(c:CanvasRenderingContext2D,p:Page){
   else original(c,p);
  }
 }
-export function paintEditorial(page:EditorialPage,canvas:HTMLCanvasElement,_assets:Assets,_state:PaintState):PrintedRegion[]{
+export function paintEditorial(page:EditorialPage,canvas:HTMLCanvasElement,assets:Assets,_state:PaintState):PrintedRegion[]{
  const c=canvas.getContext('2d')!;regions=[];c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.clearRect(0,0,W,H);c.textBaseline='top';c.fillStyle=page.bg;c.fillRect(0,0,W,H);c.fillStyle=page.ink;outline=page.bg;
- if(page.layout==='chapter')chapter(c,page);
+ if(page.layout==='chapter')chapter(c,page,assets);
  else reading(c,page);
  pageNumber(c,page);return regions;
 }

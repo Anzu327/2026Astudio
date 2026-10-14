@@ -1,4 +1,5 @@
 import {paperMaterial} from './paperMaterial';
+import {overPrologueName} from './nameMorph';
 import {PAGE_WIDTH,PAGE_HEIGHT,restGeometry,curvedPoint,stackWeight,bookCenterOffset} from './paperGeometry';
 import * as THREE from 'three';
 import {allPages,cover,back,pages,lastSpread,type Page} from './content';
@@ -30,6 +31,8 @@ export async function createBook(host:HTMLElement,onChange:(index:number)=>void,
  let index=0,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,destroyed=false,visible:Page[]=[],entered=performance.now(),approach=0,proximity=0,speed=0,lastPointer:{x:number;y:number;t:number}|null=null;
  let curlTilt=0,hoverDir=0,hoverProgress=0,lastHoverDir=0,holdTimer:number|null=null,holdActive=false,holdCount=0;
  const clearHold=()=>{if(holdTimer!==null)clearTimeout(holdTimer);holdTimer=null;};
+ let nameTarget=0,nameProgress=0,nameDirty=false;
+ const finePointer=matchMedia('(hover: hover) and (pointer: fine)');
  let turn:Turn|null=null;
  const carried:{front:THREE.Mesh;rear:THREE.Mesh;state:Turn}[]=[];
  const setTurnDuration=(duration:number)=>{if(turn)turn.duration=duration;};
@@ -52,6 +55,7 @@ export async function createBook(host:HTMLElement,onChange:(index:number)=>void,
  function resize(){const w=host.clientWidth,h=host.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.position.z=Math.max(4.58*h/Math.max(300,h-155),2.55/(camera.aspect*Math.tan(20*Math.PI/180)));camera.updateProjectionMatrix();}
 
  function start(dir:number,drag=false){
+  nameTarget=0;
   if(turn){if(!drag&&!turn.drag&&dir===turn.dir&&turn.target===1&&!boundary(turn))carryAndCommit();else return;}
   if(index+dir<0||index+dir>max())return;
   if(carried.some(item=>item.state.dir!==dir)||index===0||index===max()||index+dir===0||index+dir===max()){for(const item of carried)releaseCarried(item);carried.length=0;}
@@ -88,14 +92,23 @@ export async function createBook(host:HTMLElement,onChange:(index:number)=>void,
  function curlAt(e:PointerEvent){const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);if(!ray.ray.intersectPlane(basePlane,pointOnPlane))return 0;const x=visible.length===1?(index===0?pointOnPlane.x/pageWidth+.5:.5-pointOnPlane.x/pageWidth):Math.abs(pointOnPlane.x/pageWidth),y=pointOnPlane.y/pageWidth;return THREE.MathUtils.clamp(-.5*Math.atan2(y,Math.max(0,x))*Math.hypot(x,y),-Math.PI/4,Math.PI/4);}
  const pd=(e:PointerEvent)=>{const h=hit(e);if(!h)return;const dir=index===max()?-1:h.object===left?-1:1;const u=h.uv!.x;const edge=visible.length===1||(dir===1?u>=.72:u<=.28);if(turn){if(turn.drag||turn.dir!==dir||turn.target!==1||boundary(turn))return;carryAndCommit();}curlTilt=curlAt(e);down={x:e.clientX,y:e.clientY,dir,dragged:false,edge};renderer.domElement.setPointerCapture(e.pointerId);clearHold();holdTimer=window.setTimeout(()=>{if(down?.edge&&!down.dragged&&!reduced){holdActive=true;holdCount=0;start(down.dir);if(turn)turn.duration=1200;}},220);};
  const pm=(e:PointerEvent)=>{if(down){const dx=e.clientX-down.x;if(Math.abs(dx)>40)holdActive=false;if(!down.dragged&&Math.abs(dx)>9&&!reduced){clearHold();start(down.dir,true);down.dragged=true;}if(turn?.drag){turn.tilt+=(curlAt(e)-turn.tilt)*.15;turn.p=THREE.MathUtils.clamp((-dx*down.dir)/(host.clientWidth*.8),0,1);}return;}
- if(turn)return;const h=hit(e);hoverDir=h&&visible.length===2&&((h.object===right&&h.uv!.x>.72)||(h.object===left&&h.uv!.x<.28))?(h.object===left?-1:1):0;if(hoverDir&&index+hoverDir>=0&&index+hoverDir<=max()&&spread(index+hoverDir).length===2)curlTilt=curlAt(e);else hoverDir=0;const p=h?(h.object===left?visible[0]:visible[visible.length-1]):null;if(p?.interaction==='approach'){const d=Math.hypot(h!.uv!.x-.5,h!.uv!.y-.55);proximity=1-THREE.MathUtils.clamp(d*2.4,0,1);const t=performance.now();if(lastPointer)speed=Math.hypot(e.clientX-lastPointer.x,e.clientY-lastPointer.y)*1000/Math.max(16,t-lastPointer.t);lastPointer={x:e.clientX,y:e.clientY,t};}else{proximity=0;lastPointer=null;}
+ if(turn){nameTarget=0;return;}const h=hit(e);nameTarget=finePointer.matches&&index===1&&h?.object===right&&overPrologueName(h.uv!.x,h.uv!.y)?1:0;hoverDir=h&&visible.length===2&&((h.object===right&&h.uv!.x>.72)||(h.object===left&&h.uv!.x<.28))?(h.object===left?-1:1):0;if(hoverDir&&index+hoverDir>=0&&index+hoverDir<=max()&&spread(index+hoverDir).length===2)curlTilt=curlAt(e);else hoverDir=0;const p=h?(h.object===left?visible[0]:visible[visible.length-1]):null;if(p?.interaction==='approach'){const d=Math.hypot(h!.uv!.x-.5,h!.uv!.y-.55);proximity=1-THREE.MathUtils.clamp(d*2.4,0,1);const t=performance.now();if(lastPointer)speed=Math.hypot(e.clientX-lastPointer.x,e.clientY-lastPointer.y)*1000/Math.max(16,t-lastPointer.t);lastPointer={x:e.clientX,y:e.clientY,t};}else{proximity=0;lastPointer=null;}
  renderer.domElement.style.cursor=h?'pointer':'default';};
  const pu=()=>{clearHold();if(holdActive){holdActive=false;down=null;return;}if(!down)return;if(turn?.drag){turn.drag=false;turn.target=turn.p>=.2?1:0;turn.startP=turn.p;turn.start=performance.now();turn.duration=1000*Math.sqrt(Math.max(.05,Math.abs(turn.target-turn.p)));}else if(!turn&&down.edge)start(down.dir);down=null;};
  const pc=()=>{clearHold();holdActive=false;if(turn?.drag){turn.drag=false;turn.target=0;turn.startP=turn.p;turn.start=performance.now();turn.duration=1000*Math.sqrt(Math.max(.05,turn.p));}down=null;};
  renderer.domElement.addEventListener('pointerdown',pd);renderer.domElement.addEventListener('pointermove',pm);renderer.domElement.addEventListener('pointerup',pu);renderer.domElement.addEventListener('pointercancel',pc);
- renderer.domElement.addEventListener('pointerleave',()=>{hoverDir=0;proximity=0;});
+ renderer.domElement.addEventListener('pointerleave',()=>{hoverDir=0;proximity=0;nameTarget=0;});
  const ro=new ResizeObserver(resize);ro.observe(host);settle();resize();onReady();let frame=0,lastPaint=0;
+ let previousFrame=performance.now();
  function animate(now:number){if(destroyed)return;frame=requestAnimationFrame(animate);
+ const dt=Math.min(50,now-previousFrame);previousFrame=now;
+ const oldName=nameProgress;
+ nameProgress=reduced?nameTarget:nameProgress+(nameTarget-nameProgress)*(1-Math.exp(-dt/115));
+ if(Math.abs(nameProgress-nameTarget)<.001)nameProgress=nameTarget;
+ if(nameProgress!==oldName)nameDirty=true;
+ // Restore a clean printed plate, then only upload P02 while its ink changes.
+ if(nameDirty){const p=pages[1];paint(p,tex[p.id].canvas,assets,{time:0,approach:0,reduced,nameMorph:nameProgress});tex[p.id].texture.needsUpdate=true;nameDirty=false;}
+
  for(let i=carried.length-1;i>=0;i--){const item=carried[i],t=Math.min(1,(now-item.state.start)/item.state.duration);const p=item.state.startP+(item.state.target-item.state.startP)*.5*(1-Math.cos(t*Math.PI));deform(item.state,item.front,item.rear,p);if(t>=1){releaseCarried(item);carried.splice(i,1);}}
  if(turn){if(!turn.drag){const t=Math.min(1,(now-turn.start)/(reduced?140:turn.duration));const ease=.5*(1-Math.cos(t*Math.PI));turn.p=turn.startP+(turn.target-turn.startP)*ease;
   const lead=.15-.10*Math.min(holdCount/20,1);

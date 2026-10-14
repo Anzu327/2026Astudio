@@ -1,9 +1,18 @@
+import {chapterVisuals,originalChapterVisual} from './chapterVisuals';
 export type Excerpt = {id:string; song:string; ja:string; en:string; source:string};
 export type Page = {id:number; chapter:string; title?:string; text:string; kind:string; bg:string; ink:string; accent?:string; lang:'ja'|'en'; excerptId?:string; asset?:string; interaction?:string; originalId?:number; key?:string; layout?:Layout; blocks?:TextBlock[]; chapterNumber?:number};
 export type TextBlock = {role:'excerpt'|'translation'|'original'|'introduction'; text:string; lang:'ja'|'en'; excerptId?:string};
 export type Layout = 'prologue'|'chapter'|'reading-motion'|'reading-shell'|'reading-roots'|'reading-thunder'|'reading-companions'|'response-motion'|'response-shell'|'response-roots'|'response-thunder'|'response-companions'|'epilogue'|'gallery'|'cover'|'back';
 export type Chapter = {number:number; name:string; label:string; opening:number[]; response:number[]; cue:string; motif:string; bg:string; ink:string; accent:string; prose:string};
 export const songTitles: string[] = ["秒針を噛む", "上辺の私自身なんだよ", "奥底に眠るルーツ", "低血ボルト", "蟹しゃぶふぁんく", "よもすがら", "ろんりねす", "残機", "あいつら全員同窓会", "お勉強しといてよ", "勘冴えて悔しいわ", "脳裏上のクラッカー", "MILABO", "嘘じゃない", "綺羅キラー"];
+// Additional titles verified against official 潜潜話 / ぐされ / 沈香学 track lists.
+// https://zutomayo.net/news/546/ (exclude alternate versions of the same song).
+export const closingSongTitles = [...songTitles,
+ '居眠り遠征隊','ハゼ馳せる果てるまで','蹴っ飛ばした毛布','Dear. Mr「F」',
+ 'こんなこと騒動','眩しいDNAだけ','ヒューマノイド','グラスとラムレーズン','正義','優しくLAST SMILE',
+ '胸の煙','正しくなれない','勘ぐれい','はヴぁ','機械油','暗く黒く','繰り返す収穫','過眠',
+ '花一匁','猫リセット','馴れ合いサーブ','夏枯れ','袖のキルト','不法侵入','ばかじゃないのに',
+ '消えてしまいそうです','ミラーチューン'];
 export const excerpts: Excerpt[] = [
   {
     "id": "excerpt-0",
@@ -429,6 +438,19 @@ If you are here too, I do not need to pull you toward the morning. I can leave s
 
 I want to listen without turning your words into a problem to solve. Even here, we can share a moment. The depth does not have to empty before there is room for companionship.`}
 ];
+chapters.forEach((ch,i)=>Object.assign(ch,chapterVisuals[i].separator));
+
+// The source edition stays intact for content comparisons and recoverability.
+export const themedOriginalPages:Page[]=originalPages.map(p=>{
+ // Scoped editorial revision: the prologue and chapter II response only.
+ if([1,2].includes(p.id))return {...p,bg:'#f0ece3',ink:'#242522',accent:'#242522'};
+ if([9,10].includes(p.id))return {...p,bg:'#f0eedf',ink:'#233c5a',accent:'#3d65a1'};
+ if([19,20].includes(p.id))return {...p,bg:'#fffdf9',ink:'#2465ad',accent:'#2465ad'};
+ if(p.kind==='gallery')return {...p,bg:'#eee9de',ink:'#292b29',accent:'#45443e'};
+ const theme=originalChapterVisual(p.id);
+ return theme?{...p,...theme.palette}:p;
+});
+
 const passage = (id:number,lang:'ja'|'en'):TextBlock => {
  const e=excerpts[id];return {role:lang==='ja'?'excerpt':'translation',text:e[lang],lang,excerptId:e.id};
 };
@@ -439,7 +461,7 @@ function inserted(id:number,key:string,chapter:Chapter,layout:Layout,blocks:Text
 }
 const collected:Page[]=[];
 function keep(start:number,end:number){
- for(const p of originalPages.slice(start-1,end))collected.push({...p,id:collected.length+1,originalId:p.id,key:`original-${p.id}`});
+ for(const p of themedOriginalPages.slice(start-1,end))collected.push({...p,id:collected.length+1,originalId:p.id,key:`original-${p.id}`});
 }
 keep(1,2);
 for(const ch of chapters){
@@ -450,16 +472,16 @@ for(const ch of chapters){
  collected[collected.length-1].title=ch.name;collected[collected.length-1].text=ch.cue;
  keep(3+(ch.number-1)*4,4+(ch.number-1)*4);
  const mode=['motion','shell','roots','thunder','companions'][ch.number-1];
- const bg=['#eee6d5','#e4c3cc','#d9e2d8','#252033','#eee6d5'][ch.number-1];
- const ink=['#282039','#31263e','#173f37','#e2edb5','#31473d'][ch.number-1];
+ const {bg,ink,accent}=chapterVisuals[ch.number-1].reading;
  const blocks=ch.number===4?[...paired(ch.opening),passage(8,'en')]:paired(ch.number===5?[9,10,11]:ch.opening);
  collected.push(inserted(collected.length+1,`chapter-${ch.number}-passage`,ch,`reading-${mode}` as Layout,blocks,bg,ink));
  collected.push(inserted(collected.length+1,`chapter-${ch.number}-reflection`,ch,`reading-${mode}` as Layout,[{role:'original',lang:'en',text:ch.prose}],bg,ink));
+ collected[collected.length-2].accent=accent;collected[collected.length-1].accent=accent;
  keep(5+(ch.number-1)*4,6+(ch.number-1)*4);
 }
 keep(23,26);
 export const pages=collected;
 export const lastSpread=pages.length/2+1;
-export const cover:Page={id:0,key:'cover',chapter:'AN ATLAS OF INNER WORLDS',title:'CARAPACE',text:'An Interactive Art Book',kind:'cover',bg:'#234336',ink:'#c7a6e2',accent:'#d8eb81',lang:'en',asset:'shell'};
-export const back:Page={id:pages.length+1,key:'back',chapter:'THE NIGHT CONTINUES',title:'CARAPACE',text:'',kind:'back',bg:'#234336',ink:'#c7a6e2',lang:'en',asset:'shell'};
+export const cover:Page={id:0,key:'cover',chapter:'AN ATLAS OF INNER WORLDS',title:'CARAPACE',text:'An Interactive Art Book',kind:'cover',bg:'#24483d',ink:'#ecedd5',accent:'#b5a0cc',lang:'en',asset:'cover-forest-front'};
+export const back:Page={id:pages.length+1,key:'back',chapter:'THE NIGHT CONTINUES',title:'CARAPACE',text:'',kind:'back',bg:'#24483d',ink:'#ecedd5',accent:'#b5a0cc',lang:'en',asset:'cover-forest-back'};
 export const allPages=[cover,...pages,back];
