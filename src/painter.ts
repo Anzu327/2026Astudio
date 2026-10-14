@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import {themedOriginalPages as originalPages,closingSongTitles,type Page} from './content';
+import {themedOriginalPages as originalPages,chapters,closingSongTitles,type Page} from './content';
 import {chapterAssetNames,chapterVisuals} from './chapterVisuals';
 import {paintEditorial,type EditorialPage} from './editorialPainter';
+import {reservePaper,type InkSpace} from './printSpace';
 import {paintCover} from './coverPainter';
 import {paintPrologueIntroduction} from './nameMorph';
 export const W=900,H=1240;
@@ -34,23 +35,68 @@ function paragraph(c:CanvasRenderingContext2D,t:string,x:number,y:number,width:n
 }
 /** Upright Japanese glyphs; long sound marks and brackets rotate as in tategaki. */
 function vertical(c:CanvasRenderingContext2D,t:string,x:number,y:number,size:number,font=JP,color?:string){c.save();if(color)c.fillStyle=color;c.font=`${size}px ${font}`;for(const ch of t){if('ー―（）「」『』'.includes(ch)){c.save();c.translate(x+size*.5,y+size*.5);c.rotate(Math.PI/2);c.fillText(ch,-size*.5,-size*.5);c.restore();}else if('、。'.includes(ch)){c.fillText(ch,x+size*.5,y-size*.25);}else c.fillText(ch,x,y);y+=size*1.06;}c.restore();}
-function image(c:CanvasRenderingContext2D,assets:Assets,name:string,x:number,y:number,w:number,h:number,alpha=1,angle=0){const img=assets[name];if(!img)return;c.save();c.globalAlpha=alpha;c.translate(x+w/2,y+h/2);c.rotate(angle);const r=Math.min(w/img.width,h/img.height);c.drawImage(img,-img.width*r/2,-img.height*r/2,img.width*r,img.height*r);c.restore();}
+let readingSpace:InkSpace[]=[];
+const rasterPrints=new Map<string,HTMLCanvasElement>();
+function raster(c:CanvasRenderingContext2D,key:string,draw:(t:CanvasRenderingContext2D)=>void){
+ if(!readingSpace.length){draw(c);return;}
+ key+=JSON.stringify(readingSpace);let plate=rasterPrints.get(key);
+ if(!plate){plate=document.createElement('canvas');plate.width=W*2;plate.height=H;
+  const t=plate.getContext('2d')!;draw(t);reservePaper(t,readingSpace);rasterPrints.set(key,plate);
+ }
+ c.drawImage(plate,0,0);
+}
+function image(c:CanvasRenderingContext2D,assets:Assets,name:string,x:number,y:number,w:number,h:number,alpha=1,angle=0){const img=assets[name];if(!img)return;
+ raster(c,[name,x,y,w,h,alpha,angle].join('|'),t=>{t.save();t.globalAlpha=alpha;t.translate(x+w/2,y+h/2);t.rotate(angle);const r=Math.min(w/img.width,h/img.height);t.drawImage(img,-img.width*r/2,-img.height*r/2,img.width*r,img.height*r);t.restore();});
+}
 // Cached spot-ink separation preserves the source's linework and halftone detail.
 const separations=new Map<string,HTMLCanvasElement>();
 function inkImage(c:CanvasRenderingContext2D,assets:Assets,name:string,x:number,y:number,w:number,h:number,color:string,alpha=1){
  const key=name+color;let plate=separations.get(key);const source=assets[name];if(!source)return;
  if(!plate){plate=document.createElement('canvas');plate.width=source.width;plate.height=source.height;const pc=plate.getContext('2d')!;pc.drawImage(source,0,0);const pixels=pc.getImageData(0,0,plate.width,plate.height),rgb=color.slice(1).match(/../g)!.map(v=>parseInt(v,16));
  for(let i=0;i<pixels.data.length;i+=4){const light=(pixels.data[i]*.299+pixels.data[i+1]*.587+pixels.data[i+2]*.114)/255;pixels.data[i+3]*=Math.pow(1-light,1.2);pixels.data[i]=rgb[0];pixels.data[i+1]=rgb[1];pixels.data[i+2]=rgb[2];}pc.putImageData(pixels,0,0);separations.set(key,plate);}
- c.save();c.globalAlpha=alpha;c.drawImage(plate,x,y,w,h);c.restore();
+ raster(c,[key,x,y,w,h,alpha].join('|'),t=>{t.save();t.globalAlpha=alpha;t.drawImage(plate!,x,y,w,h);t.restore();});
 }
-function readable(c:CanvasRenderingContext2D,t:string,x:number,y:number,width:number,size:number,font:string,ink:string,paper:string,leading=1.35){
- // Measure using identical wrapping before printing an opaque quiet area behind the passage.
- const measure=document.createElement('canvas').getContext('2d')!;measure.textBaseline='top';let end=paragraph(measure,t,0,0,width,size,font,leading);while(y+end>H-65&&size>22){size-=1;end=paragraph(measure,t,0,0,width,size,font,leading);}
- c.save();c.fillStyle=paper;c.fillRect(x-13,y-10,width+26,end+20);c.fillStyle=ink;paragraph(c,t,x,y,width,size,font,leading);c.restore();
+type Passage={text:string;x:number;y:number;width:number;size:number;font:string;ink:string;leading:number;height:number};
+// Resolve the text before composing any artwork. Keep the requested type size:
+// a long passage moves upward into its own paper space instead of shrinking.
+function passages(c:CanvasRenderingContext2D,spread:number,left:Page,right:Page,page:Page):Passage[]{
+ const result:Passage[]=[];
+ const add=(p:Page,x:number,y:number,width:number,size:number,font:string,leading=1.45,t=p.text)=>{
+  c.save();c.globalAlpha=0;const height=paragraph(c,t,0,0,width,size,font,leading);c.restore();
+  y=Math.min(y,H-85-height);
+  if(y<40)throw new Error(`Passage needs reflow on page ${p.id}`);
+  result.push({text:t,x,y,width,size,font,ink:p.ink,leading,height});
+ };
+ switch(spread){
+ case 1:add(left,68,200,690,38,JP);add(right,1000,1070,700,38,BODY);break;
+ case 2:add(left,65,780,760,36,JP);add(right,1000,745,720,38,BODY);break;
+ case 3:add(left,70,1080,720,38,JP);add(right,1000,1080,695,38,BODY);break;
+ case 4:add(left,70,980,735,40,SHIP);add(right,990,940,730,38,BODY);break;
+ case 5:add(left,65,1050,745,38,JP);add(right,1020,990,690,38,BODY);break;
+ case 6:add(left,65,995,740,31,JP);add(right,1020,190,620,44,BODY,1.55);break;
+ case 7:add(left,65,885,750,38,JP);add(right,975,1100,720,38,BODY);break;
+ case 8:add(left,65,955,750,36,JP);add(right,990,1030,690,38,BODY);break;
+ case 9:add(left,85,735,340,38,BODY,1.45,right.text);break;
+ case 10:add(left,65,1095,740,35,ZEN);add(right,1010,1035,650,43,BODY);break;
+ case 11:for(const b of page.blocks??[])add(page,110,540,650,40,BODY,1.45,b.text);break;
+ }
+ return result;
 }
-function dense(c:CanvasRenderingContext2D,t:string,x:number,y:number,width:number,height:number,color:string,font=JP){
- c.save();c.fillStyle=color;const cols=4,gap=20,col=(width-gap*(cols-1))/cols;const size=19,step=29;
- for(let k=0;k<cols;k++){c.save();c.beginPath();c.rect(x+k*(col+gap),y,col,height);c.clip();let yy=y-((k*57)%90);while(yy<y+height){yy=paragraph(c,t,x+k*(col+gap),yy,col,size,font,step/size)+step;}c.restore();}c.restore();
+function printPassages(c:CanvasRenderingContext2D,items:Passage[]){
+ for(const p of items){c.save();c.fillStyle=p.ink;paragraph(c,p.text,p.x,p.y,p.width,p.size,p.font,p.leading);c.restore();}
+}
+// Dense repetitions are laid out as complete lines. Only these two busy art
+// spreads use retreating ink; nothing is erased or blurred beneath the body.
+function dense(c:CanvasRenderingContext2D,t:string,x:number,y:number,width:number,height:number,color:string,font=JP,retreat=false){
+ c.save();c.fillStyle=color;const cols=4,gap=20,col=(width-gap*(cols-1))/cols,size=19,step=29;
+ c.font=`${size}px ${font}`;
+ const lines:string[]=[];
+ for(const p of t.split('\n')){let line='';const tokens=/[\u3040-\u30ff]/.test(p)?[...p]:p.match(/\S+\s*|\s+/g)??[''];for(const token of tokens){if(c.measureText(line+token).width>col&&line){lines.push(line.trimEnd());line=token.trimStart();}else line+=token;}lines.push(line.trimEnd());}
+ const alpha=c.globalAlpha;
+ for(let k=0;k<cols;k++){let yy=y;let i=k*2;while(yy+size<=y+height){c.globalAlpha=alpha*(retreat?Math.min(1,Math.max(0,(y+height-yy-size)/145)):1);const line=lines[i%lines.length],xx=x+k*(col+gap),lineWidth=c.measureText(line).width;
+   const crossesReading=readingSpace.some(s=>xx<s.x+s.width+25&&xx+lineWidth>s.x-25&&yy+size>s.y-25&&yy<s.y+s.height+25);
+   if(!crossesReading)c.fillText(line,xx,yy);yy+=step;i++;}}
+ c.restore();
 }
 function arc(c:CanvasRenderingContext2D,t:string,cx:number,cy:number,rx:number,ry:number,size:number,color:string){c.save();c.fillStyle=color;c.font=`${size}px ${ZEN}`;const chars=[...t];chars.forEach((ch,i)=>{const a=-Math.PI*.85+i/(chars.length-1)*Math.PI*1.6;c.save();c.translate(cx+Math.cos(a)*rx,cy+Math.sin(a)*ry);c.rotate(a+Math.PI/2);c.fillText(ch,0,0);c.restore();});c.restore();}
 // A separate print plate keeps experimental overprinting out of complete passages.
@@ -116,12 +162,18 @@ function gallery(c:CanvasRenderingContext2D){
 }
 export function paint(page:Page,canvas:HTMLCanvasElement,assets:Assets,state:PaintState){
  if(page.layout)return paintEditorial(page as EditorialPage,canvas,assets,state);
+ readingSpace=[];
  const c=canvas.getContext('2d')!;c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.clearRect(0,0,W,H);c.textBaseline='top';c.fillStyle=page.bg;c.fillRect(0,0,W,H);c.fillStyle=page.ink;
  const accent=page.accent??page.ink;outline=page.bg;
  if(page.kind==='cover'||page.kind==='back'){paintCover(c,page.kind==='back',assets);return;}
  const spread=Math.floor(((page.originalId??page.id)-1)/2),left=originalPages[spread*2],right=originalPages[spread*2+1];
  const offset=page.id%2?0:W;
  c.save();c.translate(-offset,0);c.fillStyle=page.ink;
+ const body=passages(c,spread,left,right,page);
+ const artBottom=(side:number)=>Math.min(1120,...body.filter(p=>Math.floor(p.x/W)===side&&p.y>300).map(p=>p.y-64));
+ // Preserve the v2.1 spread scale; retire only nearby decorative raster ink.
+ readingSpace=[1,3,5,7].includes(spread)?body.map(p=>({x:p.x,y:p.y,width:p.width,height:p.height})):[];
+ if(page.chapterOpening&&spread!==9)readingSpace.push({x:55,y:30,width:775,height:175});
  switch(spread){
  case 0:
   inkImage(c,assets,'shell',70,730,620,620*2/3,page.ink);
@@ -138,81 +190,80 @@ export function paint(page:Page,canvas:HTMLCanvasElement,assets:Assets,state:Pai
   }
   text(c,'01 / INNER WORLDS',990,1140,18,MONO);break;
  case 1:
-  image(c,assets,chapterVisuals[0].asset,-90,-30,2000,1380,.5,-.1);
-  dense(c,'23:59:57\n23:59:58\n23:59:59',20,25,1760,1170,accent,MONO);
-  text(c,'秒',-50,120,420,SHIP);text(c,'針',360,440,430,SHIP);
+  image(c,assets,chapterVisuals[0].separatorAsset,0,0,1800,1240,.78);
+  dense(c,'23:59:57\n23:59:58\n23:59:59',20,310,1760,850,accent,MONO);
+  text(c,'秒',-50,310,330,SHIP);text(c,'針',360,440,430,SHIP);
   text(c,'を噛む',65,935,172,KAI);
-  readable(c,left.text,68,40,690,30,JP,left.ink,left.bg);
-  text(c,'WILL',940,160,240,EN);text(c,'NOT',1080,450,280,EN);text(c,'STOP.',900,765,262,EN);
-  readable(c,right.text,1000,1070,700,33,BODY,right.ink,right.bg);break;
+  text(c,'WILL',940,160,240,EN);text(c,'NOT',1080,450,280,EN);text(c,'STOP.',900,765,262,EN);break;
+
  case 2:{
   image(c,assets,chapterVisuals[0].backgroundAsset!,-90,-30,2000,1380,.06);
   const density=state.reduced?.6:Math.max(.12,1-state.time/14);
-  c.save();c.globalAlpha=density*.65;dense(c,left.text,20,25,840,1180,left.accent!);dense(c,right.text,925,25,850,1180,left.accent!,BODY);c.restore();
-  text(c,'吐いて',-55,235,260,SHIP);text(c,'黙って',120,635,220,KAI);
-  text(c,'HIDE',980,100,242,EN);text(c,'FORGET',770,660,245,EN);
-  c.fillStyle=left.bg;c.fillRect(48,886,804,287);c.fillRect(972,850,800,323);c.fillStyle=left.ink;paragraph(c,left.text,65,905,760,24,JP,1.25);
-  c.fillStyle=right.ink;paragraph(c,right.text,1000,865,720,24,BODY,1.25);break;}
+  c.save();c.globalAlpha=density*.65;dense(c,left.text,20,25,840,artBottom(0)-25,left.accent!,JP,true);dense(c,right.text,925,25,850,artBottom(1)-25,left.accent!,BODY,true);c.restore();
+  text(c,'吐いて',-55,235,260,SHIP);text(c,'黙って',120,artBottom(0)-250,220,KAI);
+  text(c,'HIDE',980,30,242,EN);text(c,'FORGET',780,240,245,EN);
+  break;}
  case 3:
   inkImage(c,assets,chapterVisuals[1].asset,-80,-20,1960,1300,accent,.85);
-  text(c,'上辺の',-30,60,255,KAI,accent);text(c,'私自身',35,345,260,SHIP,accent);
+  text(c,'上辺の',-30,205,220,KAI,accent);text(c,'私自身',35,450,235,SHIP,accent);
   text(c,'なんだよ',-10,810,185,ZEN,accent);
   text(c,'A HARD',965,100,190,EN,accent);text(c,'SHELL',905,380,290,EN,accent);
-  text(c,'SOFT',1040,720,238,EN,accent);
-  readable(c,left.text,70,1080,720,38,JP,left.ink,left.bg);
-  readable(c,right.text,1000,1080,695,35,BODY,right.ink,right.bg);break;
+  text(c,'SOFT',1040,720,238,EN,accent);break;
+
  case 4:
   image(c,assets,'companion-halftone',0,0,W*2,H,.7);
-  companionType(c,page,left,right);
-  readable(c,left.text,70,980,735,40,SHIP,left.ink,left.bg,1.45);
-  readable(c,right.text,990,940,730,38,BODY,right.ink,right.bg,1.45);break;
+  companionType(c,page,left,right);break;
+
  case 5:
   image(c,assets,chapterVisuals[2].asset,-80,-80,1950,1450,.85);
-  text(c,'奥底',-35,55,330,SHIP);text(c,'に眠る',110,430,215,ZEN,accent);
-  text(c,'ルーツ',-35,820,240,KAI);
-  text(c,'ROOTS',890,225,240,EN);text(c,'I LIVED',1070,740,155,EN,accent);
-  readable(c,left.text,65,1095,745,28,JP,left.ink,left.bg);readable(c,right.text,1020,990,690,35,BODY,right.ink,right.bg);break;
+  text(c,'奥底',-35,205,280,SHIP);text(c,'に眠る',110,510,190,ZEN,accent);
+  text(c,'ルーツ',-35,800,210,KAI);
+  text(c,'ROOTS',890,225,240,EN);text(c,'I LIVED',1070,740,155,EN,accent);break;
+
  case 6:{
-  dense(c,left.text,55,100,765,1030,accent,ZEN);
-  text(c,'染み',80,410,230,SHIP);text(c,'込みたい',-45,700,172,KAI);readable(c,left.text,65,995,740,31,JP,left.ink,left.bg);
-  paragraph(c,right.text,1020,190,620,44,BODY,1.55);break;}
+  dense(c,left.text,55,100,765,artBottom(0)-100,accent,ZEN,true);
+  text(c,'染み',80,410,230,SHIP);text(c,'込みたい',-45,Math.min(700,artBottom(0)-220),172,KAI);
+  break;}
  case 7:
   image(c,assets,chapterVisuals[3].openingAsset!,0,0,1800,1240,.34);
   pixelRim(c,'血',390,380,450,KAI,chapterVisuals[3].pixelInk!);
   pixelRim(c,'SELF',925,635,237,EN,chapterVisuals[3].pixelInk!);
-  text(c,'低',-40,5,510,SHIP);text(c,'血',390,380,450,KAI,accent);
-  text(c,'ボルト',-40,975,195,ZEN);
+  text(c,'低',-40,170,425,SHIP);text(c,'血',390,380,450,KAI,accent);
+  text(c,'ボルト',-40,570,195,ZEN);
   text(c,'FAITH',955,190,225,EN);text(c,'IN THIS',1110,470,137,EN,accent);
-  text(c,'SELF',925,635,237,EN);
-  readable(c,left.text,65,855,750,33,JP,left.ink,left.bg);readable(c,right.text,975,1100,720,32,BODY,right.ink,right.bg);break;
+  text(c,'SELF',925,635,237,EN);break;
+
  case 8:{
   const a=state.reduced?.85:Math.min(.85,.25+state.time/8);
-  c.save();c.beginPath();c.rect(55,75,790,830);c.clip();image(c,assets,chapterVisuals[3].asset,-350,-60,1510,1180,a);c.restore();
-  c.strokeStyle=accent;c.lineWidth=3;c.strokeRect(55,75,790,830);
-  for(const x of [44,834])for(const y of [64,894]){c.fillStyle=left.bg;c.fillRect(x,y,22,22);c.strokeRect(x,y,22,22);}
+  c.save();c.beginPath();c.rect(55,75,790,Math.min(artBottom(0),artBottom(1))-110);c.clip();image(c,assets,chapterVisuals[3].asset,-350,-60,1510,1180,a);c.restore();
+  c.strokeStyle=accent;c.lineWidth=3;c.strokeRect(55,75,790,Math.min(artBottom(0),artBottom(1))-110);
+  for(const x of [44,834])for(const y of [64,Math.min(artBottom(0),artBottom(1))-46]){c.fillStyle=left.bg;c.fillRect(x,y,22,22);c.strokeRect(x,y,22,22);}
   const glyphs=[...'簡単に僕らを表せないように'];
-  glyphs.forEach((ch,i)=>{const col=i%4,row=Math.floor(i/4),x=965+col*190,y=75+row*215;if((row+col)%2===0){c.fillStyle=accent;c.globalAlpha=.35+a*.4;c.fillRect(x-10,y-8,176,197);c.globalAlpha=1;}text(c,ch,x,y,151,[SHIP,KAI,JP,ZEN][i%4],(row+col)%2===0?left.bg:left.ink);});
-  readable(c,left.text,65,955,750,27,JP,left.ink,left.bg,1.08);
-  readable(c,'So that we cannot be described so simply.',990,1030,690,45,BODY,right.ink,right.bg);break;}
+  glyphs.forEach((ch,i)=>{const col=i%5,row=Math.floor(i/5),x=950+col*165,y=75+row*170;if((row+col)%2===0){c.fillStyle=accent;c.globalAlpha=.35+a*.4;c.fillRect(x-10,y-8,158,160);c.globalAlpha=1;}text(c,ch,x,y,151,[SHIP,KAI,JP,ZEN][i%4],(row+col)%2===0?left.bg:left.ink);});
+
+  break;}
  case 9: {
   const jacket=assets['gusare-jacket'];
   // Match the poster's image field: three small grid columns, a quiet inset,
   // a large upper panel and two lower panels. One source plate holds the subject.
   c.save();c.beginPath();
-  for(let row=0;row<3;row++)for(let col=0;col<3;col++)c.rect(530+col*100,80+row*100,68,68);
+  for(let row=0;row<3;row++)for(let col=0;col<3;col++)if(row!==0||col!==0)c.rect(530+col*100,80+row*100,68,68);
   c.rect(830,80,900,560);c.rect(525,375,275,265);
   c.rect(525,670,575,505);c.rect(1130,670,600,505);c.clip();
   c.drawImage(jacket,0,0,jacket.width,jacket.width*1095/1205,525,80,1205,1095);c.restore();
+  // A single hinge crop joins the quiet-companionship introduction to the jacket.
+  c.save();c.beginPath();c.rect(530,80,68,68);c.clip();
+  const hinge=assets[chapterVisuals[4].separatorAsset];
+  c.globalAlpha=.8;c.drawImage(hinge,hinge.width*.50,hinge.height*.15,hinge.width*.25,hinge.height*.25,530,80,68,68);c.restore();
   // Thin, unoutlined Mincho / book serif instead of the former bold display faces.
   const print=(s:string,x:number,y:number,size:number,font:string,color:string)=>{
    c.save();c.fillStyle=color;c.font=`400 ${size}px ${font}`;c.fillText(s,x,y);c.restore();
   };
   print('寂しさが 心地いい　すぐ 二人ぼっち',60,8,54,JP,left.ink);
   print('Loneliness feels comfortable.',1000,17,40,BODY,right.ink);
-  vertical(c,left.text.split('\n')[0],235,185,40,JP,left.ink);
-  vertical(c,left.text.split('\n')[1],155,185,40,JP,left.ink);
-  // Both complete languages have an independent, opaque reading region.
-  readable(c,right.text,85,735,340,38,BODY,left.ink,left.bg,1.45);
+  vertical(c,left.text.split('\n')[0],235,285,40,JP,left.ink);
+  vertical(c,left.text.split('\n')[1],155,285,40,JP,left.ink);
+  // The complete translation lives in the existing left paper margin.
   // Experimental repeats use the poster's white overprinting, separate from
   // the complete reading copy. All words come from this spread's own text.
   vertical(c,'寂しさが心地いい',1635,165,38,JP,'#fffdf9');
@@ -227,9 +278,9 @@ export function paint(page:Page,canvas:HTMLCanvasElement,assets:Assets,state:Pai
  case 10:
   image(c,assets,chapterVisuals[4].backgroundAsset!,-80,-100,1980,1460,.08);
   text(c,'分かち合える',75,100,85,SHIP,left.ink);
-  vertical(c,'哀愁濃度',590,350,114,ZEN);text(c,'こんなに',35,890,136,KAI,left.ink);readable(c,left.text,65,1095,740,35,ZEN,left.ink,left.bg);
-  text(c,'SOMEDAY',975,145,137,EN,right.ink);text(c,'AGAIN',1010,815,185,EN,accent);
-  readable(c,right.text,1010,1035,650,43,BODY,right.ink,right.bg);break;
+  vertical(c,'哀愁濃度',590,350,114,ZEN);text(c,'こんなに',35,890,136,KAI,left.ink);
+  text(c,'SOMEDAY',975,145,137,EN,right.ink);text(c,'AGAIN',1010,815,185,EN,accent);break;
+
  case 11:
   paragraph(c,left.text,110,300,700,47,ZEN,1.8);
   image(c,assets,'shell',190,830,210,180,.55);
@@ -238,6 +289,18 @@ export function paint(page:Page,canvas:HTMLCanvasElement,assets:Assets,state:Pai
  case 12:
   gallery(c);break;
  }
+ if(page.chapterOpening){
+  const ch=chapters[page.chapterNumber!-1],fonts=[EN,BODY,BODY,MONO,BODY];
+  c.save();c.fillStyle=page.ink;c.font=`104px ${fonts[ch.number-1]}`;
+  c.fillText(String(ch.number).padStart(2,'0'),65,spread===9?110:35);
+  c.font=`${ch.number===5?38:52}px ${fonts[ch.number-1]}`;
+  const words=ch.label.split(' ');
+  c.fillText(words.slice(0,-1).join(' '),215,spread===9?123:50);
+  c.fillText(words.at(-1)!,215,spread===9?170:110);
+  c.font=`32px ${JP}`;c.fillText(ch.name,65,spread===9?225:160);c.restore();
+ }
+ printPassages(c,body);
  c.restore();if(page.kind!=='gallery')pageNumber(c,page);
+ return body.filter(p=>Math.floor(p.x/W)===offset/W).map(p=>({page:page.id,role:spread===9||spread===11?'translation' as const:page.lang==='ja'?'excerpt' as const:'translation' as const,size:p.size,x:p.x-offset,y:p.y,width:p.width,bottom:p.y+p.height}));
 }
 export function pageTexture(page:Page,assets:Assets){const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;paint(page,canvas,assets,{time:0,approach:0,reduced:false});const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8;return {canvas,texture};}

@@ -99,3 +99,58 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 ## Prologue name interaction
 
 - On P02, hovering ZUTOMAYO disperses its printed ink into particles and reforms the complete Japanese name ずっと真夜中でいいのに。. Leaving reverses the morph. Keep the surrounding introduction and page layout intact; use the existing page surface so the effect follows book geometry. Reduced-motion mode changes the name directly.
+
+## Whole-book native paper space after v2.1
+
+- The complete pre-revision working tree is saved as commit `fd7f1ec`, message `v2.1`; no tag or push is requested.
+- Across the whole book, replace ad hoc solid readability panels with native paper space established before painting decoration. Reposition or reduce decoration to respect complete passages; retain intentional compositional color fields.
+- A is the main principle: continuous paper, clear margins and artwork composed around the text. B is permitted only as sparse support on dense repetition spreads (P09–10 and P25–26): reduce decorative ink line by line toward reading space, without blurring, masking or fading complete reading copy.
+- Preserve complete copy, typefaces, palettes, page order and book-only interaction. Never shrink, crop or rotate body copy to solve overlap; reflow or move it upward. Added reading spreads retain their existing quiet compositions.
+
+## Large-spread scale correction
+
+- Readability must not reduce large artwork into small isolated decorations. Restore the v2.1 separator raster scale, cross-spine continuity, main artwork placements and Paper Mono repeated display sizes. Do not derive the overall artwork height from the body text's starting position.
+- Keep the no-solid-body-panel decision. Reserve paper by moving individual conflicting elements; local decorative raster ink withdrawal is allowed where full-scale imagery crosses complete reading copy. Reading copy stays opaque and unblurred.
+- P33–34 keeps space for both complete passages; retain its close, large artwork crop inside the frame rather than fitting the whole illustration into a small thumbnail.
+
+## Large chapter identification
+
+- Remove repeated small CHAPTER headings, separator footer motifs such as STILL / MOVING, WITHIN THE PAGE / WITHIN MYSELF reading-page labels, and their header rules. Keep printed page numbers and every complete passage.
+- Mark each new chapter once on the left separator page with a large sequential number and the existing English chapter name. Use distinct Bodoni, Cormorant and Paper display typography appropriate to the chapter; no new narrative copy. This supersedes font-preservation rules for chapter identification only.
+- Keep Japanese chapter titles, large raster spread scale and original reading-page compositions. Do not shrink illustrations to accommodate the new heading.
+
+## Natural illustration edges
+
+- Unframed chapter-separator illustrations must not be clipped to a page-interior rectangular band or erased around headings/cues. Preserve complete contours or let them bleed naturally past the physical page edge, retaining the large composition. Move the chapter-two English cue into the lower quiet region rather than interrupting its mountain/cloud contour.
+- Include the complete branch tips when cropping chapter-three separator fragments. Main-artwork reading-space ink withdrawal uses a broad, gradual transition rather than a narrow disappearing rim; reading type stays opaque and sharp.
+- Keep the intentional P33–34 print frame and P37–38 jacket crop grid. Their explicit compositional boundaries are distinct from accidental invisible clipping.
+
+## Viewport fit and cursor letters
+
+- Prioritize a large resting book: target approximately 85–88% of the available viewport height (at least 80% on landscape desktop screens), with proportional scaling limited by the full spread's width when necessary. Do not shrink the resting book to fit the most extreme perspective page-turn envelope; transient curled edges may extend beyond the viewport. Use the same scale for covers and interiors, keep scale stable through turns, update on resize, and do not add manual zoom controls or a fixed minimum viewport height. Static fallback uses proportional margins.
+- Cursor background uses stable staggered lowercase `zutomayo` letters at high ink intensity; retain the existing grid, colors, lower-intensity dashes/dots and approximately 0.96 decay per 60 Hz frame.
+
+- Background cursor letters, dashes and dots use ZUTOMAYO-inspired lavender purple (`#B9A2CF`) instead of blue; retain the existing grid color, intensity and decay.
+
+## Paper Mono fluid background
+
+- Recreate the actual https://paper.design/mono book-background dynamics, replacing the old stationary stamp/fade approximation. Use its WebGL velocity/pressure/advection simulation, 12×24px ASCII cells, brightness-ranked characters, 37px brush, 26.5 swirl, .732 ink input, .964 ink decay, .985 velocity decay, 30 pressure iterations and fixed 60Hz steps.
+- Retain lavender purple `#B9A2CF`, dark background, subtle grid and `zutomayo` character vocabulary (with source asterisk/dash/dot levels). Brightness-driven glyph selection supersedes earlier stable staggered lettering. Include both source automatic flow paths with input-based suppression/recovery. Preserve book UI and turn interactions.
+
+- Background characters use the original variable Paper Mono font at genuine weight 100; avoid the heavier static book font. This adjustment applies only to the ambient background.
+
+- Background character refinement: use 0.88 font scale (approximately 17.4px in the existing 12×24px cells) and 0.65 opacity on the character layer only; preserve grid opacity and fluid dynamics.
+
+
+## Merged chapter edition — 36 interior pages
+
+- Supersedes the 46-page structure and independent separator requirements: each chapter is six pages (merged opening, reading, response). Openings occupy P03–04, P09–10, P15–16, P21–22 and P27–28; epilogue P33–34; unnumbered collage P35–36.
+- Keep the former main-artwork layouts. Chapter one replaces its shell backdrop with the former separator's lunar/star-orbit artwork. Chapters two through four retain their main mountain-shell, dense descending roots, and stepped pixel typography respectively; remove their independent separator decorations.
+- Chapter five retains the blue/white official-jacket crop grid and typography; integrate one paired-hinge crop from its former separator into a small matrix cell, without a second large illustration.
+- Identify each chapter once on its opening left page with its number and English name. Keep the complete Japanese title in the display composition. Transfer separator cues to reading-page paper space; retain chapter five's extra English excerpt and Japanese walk line there intact.
+- Preserve every original page's content and order, originalId, full passages, book interactions, covers, prologue, response layouts, epilogue and closing collage. Only necessary numbering changes apply outside merged openings and cue-bearing reading pages. Keep native paper space, full-scale main illustrations, and sharp complete reading copy.
+
+
+## Epilogue translation
+
+- P33 also prints the existing direct English translation of its Japanese passage beneath the Japanese: “If we are going to be bound to the past, / why not cherish it tenderly?” Keep the quiet paper, shell illustration and P34 layout intact.

@@ -16,7 +16,6 @@ export function paintCover(c:CanvasRenderingContext2D,back:boolean,assets:Record
  const rule=(y:number,width:number)=>{t.save();t.strokeStyle=ivory;t.globalAlpha=.65;t.lineWidth=1;t.beginPath();t.moveTo((w-width)/2,y);t.lineTo((w+width)/2,y);t.stroke();t.restore();};
  if(!back){
   type('CARAPACE',79,132,purple,786,'Bodoni',true);
-  t.fillStyle=deep;t.globalAlpha=.94;t.fillRect(48,216,804,48);t.globalAlpha=1;
   type('AN ATLAS OF INNER WORLDS',225,31,ivory,748);
   rule(1051,596);
   type('An Interactive Art Book',1074,48,ivory,650);

@@ -6,7 +6,7 @@ const geometry=await import('data:text/javascript;base64,'+Buffer.from(bundled.o
 const contentBundle=await build({entryPoints:['src/content.ts'],bundle:true,platform:'node',format:'esm',write:false});
 const content={code:contentBundle.outputFiles[0].text};
 const {allPages,pages,lastSpread,excerpts,songTitles,chapters,originalPages}=await import('data:text/javascript;base64,'+Buffer.from(content.code).toString('base64'));
-test('all 46 content pages remain between cover and back cover',()=>{assert.equal(pages.length,46);assert.deepEqual(allPages.map(p=>p.id),Array.from({length:48},(_,i)=>i));});
+test('all 36 content pages remain between cover and back cover',()=>{assert.equal(pages.length,36);assert.deepEqual(allPages.map(p=>p.id),Array.from({length:38},(_,i)=>i));});
 test('inspiration attribution occurs only in the introduction',()=>{assert.deepEqual(allPages.filter(p=>(p.text+p.title).includes('ZUTOMAYO')).map(p=>p.id),[2]);});
 test('the cylindrical page remains finite at both flat limits and across tilted curls',()=>{
  for(const tilt of [-Math.PI/4,0,Math.PI/4])for(const dir of [-1,1])for(const p of [0,.001,.03,.2,.5,.8,.999,1])for(let u=0;u<=1;u+=.125)for(let v=0;v<=1;v+=.125){const point=geometry.curvedPoint(u,v,p,dir,tilt);assert.ok(point.every(Number.isFinite));assert.ok(Math.abs(point[0])<8&&Math.abs(point[1])<4&&Math.abs(point[2])<5);}
@@ -20,7 +20,7 @@ test('Japanese and English passages retain explicit language and source records'
  assert.ok(pages.flatMap(p=>p.blocks??[]).filter(b=>b.role==='excerpt'||b.role==='translation').every(b=>excerpts.some(e=>e.id===b.excerptId&&e[b.lang]===b.text)));
  assert.ok(excerpts.every(e=>e.source==='lyrics.rtf'&&e.ja&&e.en));
  assert.equal(songTitles.length,15);assert.equal(new Set(songTitles).size,15);
- assert.equal(lastSpread,24);
+ assert.equal(lastSpread,19);
 });
 test('selected Japanese text is present in the supplied lyric source',async()=>{
  const {execFileSync}=await import('node:child_process');
@@ -61,17 +61,18 @@ test('all original pages retain v1.0 content and order with authorized chapter a
  assert.deepEqual(originalPages,baseline.pages);
  const retained=pages.filter(p=>p.originalId);
  assert.deepEqual(retained.map(p=>p.originalId),Array.from({length:26},(_,i)=>i+1));
- for(const p of retained){const {id,originalId,key,...rest}=p;const {id:oldId,...old}=baseline.pages[originalId-1];
+ for(const p of retained){const {id,originalId,key,chapterNumber,chapterOpening,blocks,...rest}=p;const {id:oldId,...old}=baseline.pages[originalId-1];
   if(originalId<=22||originalId>=25){for(const key of ['bg','ink','accent']){delete rest[key];delete old[key];}}
   assert.deepEqual(rest,old);}
 });
-test('five independent separators and reading spreads are inserted around original art',()=>{
- for(const ch of chapters){const group=pages.slice(2+(ch.number-1)*8,10+(ch.number-1)*8);
-  assert.deepEqual(group.slice(0,2).map(p=>p.layout),['chapter','chapter']);assert.equal(group[0].title,ch.name);
-  assert.ok(group.slice(2,4).every(p=>p.originalId));
-  assert.ok(group.slice(4,6).every(p=>p.layout.startsWith('reading-')));
-  assert.equal(group[5].blocks[0].role,'original');assert.ok(group.slice(6).every(p=>p.originalId));
+test('five merged openings precede reading and response spreads',()=>{
+ for(const ch of chapters){const group=pages.slice(2+(ch.number-1)*6,8+(ch.number-1)*6);
+  assert.ok(group.slice(0,2).every(p=>p.originalId&&p.chapterOpening&&p.chapterNumber===ch.number));
+  assert.ok(group.slice(2,4).every(p=>p.layout.startsWith('reading-')));
+  assert.equal(group[2].cue,ch.cue);
+  assert.equal(group[3].blocks[0].role,'original');assert.ok(group.slice(4).every(p=>p.originalId));
  }
+ assert.ok(pages.every(p=>p.layout!=='chapter'));
  assert.equal(new Set(allPages.map(p=>p.key)).size,allPages.length);
 });
 test('all selected passages have complete Japanese and English counterparts in the additive edition',()=>{
@@ -83,21 +84,23 @@ test('five original English reflections respect the agreed length and paragraph 
 });
 test('prose reading spreads remain free of added illustrations',()=>{assert.ok(pages.filter(p=>p.layout?.startsWith('reading-')).every(p=>!p.asset));});
 
-// Visual revision may change chapter color and imagery, never the edition's text or layout.
-test('the visual revision preserves v2.0 content with authorized colors and cover imagery',async()=>{
+test('merging preserves chapter prose and original text from v2.0',async()=>{
  const {execFileSync}=await import('node:child_process');
  const saved=await transform(execFileSync('git',['show','74aa279:src/content.ts'],{encoding:'utf8'}),{loader:'ts',format:'esm'});
  const baseline=await import('data:text/javascript;base64,'+Buffer.from(saved.code).toString('base64'));
- const withoutColor=value=>{const copy={...value};for(const key of ['bg','ink','accent'])delete copy[key];if(copy.kind==='cover'||copy.kind==='back')delete copy.asset;return copy;};
- assert.deepEqual(allPages.map(withoutColor),baseline.allPages.map(withoutColor));
- assert.deepEqual(chapters.map(withoutColor),baseline.chapters.map(withoutColor));
- for(const p of pages.filter(p=>p.id>42&&p.id!==45&&p.id!==46))assert.deepEqual(p,baseline.allPages[p.id]);
+ assert.deepEqual(chapters.map(ch=>[ch.name,ch.label,ch.cue,ch.prose]),baseline.chapters.map(ch=>[ch.name,ch.label,ch.cue,ch.prose]));
+ for(const p of pages.filter(p=>p.originalId)){
+  const old=baseline.pages.find(v=>v.originalId===p.originalId);
+  assert.equal(p.text,old.text);assert.equal(p.title,old.title);
+ }
+ const reading=pages.find(p=>p.key==='chapter-5-passage');
+ for(const [id,lang] of [['excerpt-12','en'],['excerpt-13','ja']])assert.ok(reading.blocks.some(b=>b.excerptId===id&&b.lang===lang));
 });
 test('chapter body text has strong paper contrast and illustrations are distinct',async()=>{
  const bundled=await build({entryPoints:['src/chapterVisuals.ts'],bundle:true,platform:'node',format:'esm',write:false});
  const {chapterVisuals}=await import('data:text/javascript;base64,'+Buffer.from(bundled.outputFiles[0].text).toString('base64'));
  const luminance=hex=>{const channels=hex.slice(1).match(/../g).map(v=>parseInt(v,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return channels[0]*.2126+channels[1]*.7152+channels[2]*.0722;};
- for(const p of pages.filter(p=>p.id>=3&&p.id<=42)){const a=luminance(p.bg),b=luminance(p.ink);assert.ok((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5,`Page ${p.id} has insufficient contrast`);}
+ for(const p of pages.filter(p=>p.id>=3&&p.id<=32)){const a=luminance(p.bg),b=luminance(p.ink);assert.ok((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5,`Page ${p.id} has insufficient contrast`);}
  assert.equal(new Set(chapterVisuals.map(v=>v.asset)).size,5);
  assert.equal(new Set(chapterVisuals.map(v=>v.separatorAsset)).size,5);
  assert.ok(chapterVisuals.every(v=>v.separatorAsset!==v.asset&&v.separatorAsset!==v.openingAsset));

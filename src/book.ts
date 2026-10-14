@@ -52,7 +52,14 @@ export async function createBook(host:HTMLElement,onChange:(index:number)=>void,
   surface(right,index===0?cover:visible.length===2?visible[1]:null,false);piles();
   front.visible=rear.visible=false;entered=performance.now();approach=0;hoverDir=0;hoverProgress=0;lastHoverDir=0;onChange(index);
  }
- function resize(){const w=host.clientWidth,h=host.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.position.z=Math.max(4.58*h/Math.max(300,h-155),2.55/(camera.aspect*Math.tan(20*Math.PI/180)));camera.updateProjectionMatrix();}
+ function resize(){
+  const w=host.clientWidth,h=host.clientHeight;if(w<=0||h<=0)return;
+  renderer.setSize(w,h);camera.aspect=w/h;
+  // Prioritize a large resting spread; keep its scale stable during turns.
+  const occupancy=.88,tan=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+  camera.position.z=Math.max(pageHeight/(2*tan*occupancy),pageWidth/(tan*camera.aspect*occupancy))+.18;
+  camera.updateProjectionMatrix();
+ }
 
  function start(dir:number,drag=false){
   nameTarget=0;

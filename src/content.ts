@@ -1,6 +1,6 @@
 import {chapterVisuals,originalChapterVisual} from './chapterVisuals';
 export type Excerpt = {id:string; song:string; ja:string; en:string; source:string};
-export type Page = {id:number; chapter:string; title?:string; text:string; kind:string; bg:string; ink:string; accent?:string; lang:'ja'|'en'; excerptId?:string; asset?:string; interaction?:string; originalId?:number; key?:string; layout?:Layout; blocks?:TextBlock[]; chapterNumber?:number};
+export type Page = {id:number; chapter:string; title?:string; text:string; kind:string; bg:string; ink:string; accent?:string; lang:'ja'|'en'; excerptId?:string; asset?:string; interaction?:string; originalId?:number; key?:string; layout?:Layout; blocks?:TextBlock[]; chapterNumber?:number; chapterOpening?:boolean; cue?:string};
 export type TextBlock = {role:'excerpt'|'translation'|'original'|'introduction'; text:string; lang:'ja'|'en'; excerptId?:string};
 export type Layout = 'prologue'|'chapter'|'reading-motion'|'reading-shell'|'reading-roots'|'reading-thunder'|'reading-companions'|'response-motion'|'response-shell'|'response-roots'|'response-thunder'|'response-companions'|'epilogue'|'gallery'|'cover'|'back';
 export type Chapter = {number:number; name:string; label:string; opening:number[]; response:number[]; cue:string; motif:string; bg:string; ink:string; accent:string; prose:string};
@@ -465,21 +465,20 @@ function keep(start:number,end:number){
 }
 keep(1,2);
 for(const ch of chapters){
- const id=collected.length+1,label=`${ch.number} · ${ch.label}`;
- collected.push(inserted(id,`chapter-${ch.number}-title`,ch,'chapter',[],ch.bg,ch.ink));
- collected[collected.length-1].title=ch.name;collected[collected.length-1].lang='ja';
- collected.push(inserted(id+1,`chapter-${ch.number}-cue`,ch,'chapter',ch.number===5?[passage(12,'en'),passage(13,'ja')]:[],ch.bg,ch.ink));
- collected[collected.length-1].title=ch.name;collected[collected.length-1].text=ch.cue;
  keep(3+(ch.number-1)*4,4+(ch.number-1)*4);
+ for(const p of collected.slice(-2))Object.assign(p,{chapterNumber:ch.number,chapterOpening:true});
  const mode=['motion','shell','roots','thunder','companions'][ch.number-1];
  const {bg,ink,accent}=chapterVisuals[ch.number-1].reading;
  const blocks=ch.number===4?[...paired(ch.opening),passage(8,'en')]:paired(ch.number===5?[9,10,11]:ch.opening);
  collected.push(inserted(collected.length+1,`chapter-${ch.number}-passage`,ch,`reading-${mode}` as Layout,blocks,bg,ink));
  collected.push(inserted(collected.length+1,`chapter-${ch.number}-reflection`,ch,`reading-${mode}` as Layout,[{role:'original',lang:'en',text:ch.prose}],bg,ink));
  collected[collected.length-2].accent=accent;collected[collected.length-1].accent=accent;
+ collected[collected.length-2].cue=ch.cue;
+ if(ch.number===5){const p=collected[collected.length-2];p.blocks!.push(passage(12,'en'),passage(13,'ja'));p.text=p.blocks!.map(b=>b.text).join('\n\n');}
  keep(5+(ch.number-1)*4,6+(ch.number-1)*4);
 }
 keep(23,26);
+collected.find(p=>p.originalId===23)!.blocks=[passage(12,'en')];
 export const pages=collected;
 export const lastSpread=pages.length/2+1;
 export const cover:Page={id:0,key:'cover',chapter:'AN ATLAS OF INNER WORLDS',title:'CARAPACE',text:'An Interactive Art Book',kind:'cover',bg:'#24483d',ink:'#ecedd5',accent:'#b5a0cc',lang:'en',asset:'cover-forest-front'};
