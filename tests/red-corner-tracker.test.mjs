@@ -50,4 +50,33 @@ test('red scanning recognizes red marks while rejecting magenta in the same fram
   const image = {data, width, height};
   assert.deepEqual(findPageMarkers(image, 'red'), [{x: .15, y: .2, area: 25}]);
   assert.equal(findPageMarkers(image).length, 1);
+  assert.equal(findPageMarkers(image, 'red', 95, 220).length, 0);
+});
+
+test('applies manually positioned detection circles only when all four contain distinct marks', () => {
+  const tracker = createRedCornerTracker(marks);
+  const points = marks.map(mark => ({x: mark.x + .025, y: mark.y}));
+  const options = {width: 480, height: 360, radius: 20, editing: true};
+  const failed = tracker.sample(marks.slice(0, 3), 0, points, options);
+  assert.equal(failed.calibrationSucceeded, false);
+  assert.deepEqual(failed.anchors, marks);
+  assert.equal(tracker.sample(marks, 30, points, {...options, radius: 5}).calibrationSucceeded, false);
+  const result = tracker.sample(marks, 60, points, options);
+  assert.equal(result.calibrationSucceeded, true);
+  assert.deepEqual(result.anchors.map(({x, y}) => ({x, y})), points);
+  assert.deepEqual(result.counts, [40, 40, 40, 40]);
+  const crossed = [points[2], points[3], points[0], points[1]];
+  assert.equal(tracker.sample(marks, 90, crossed, options).calibrationSucceeded, false);
+});
+
+test('adjusting the four corners pauses turn detection until a fresh flat spread', () => {
+  const tracker = createRedCornerTracker(marks);
+  const editing = {width: 480, height: 360, radius: 26, editing: true};
+  tracker.sample(marks, 0, false);
+  tracker.sample(marks, 40, false);
+  for (const [time, frame] of [[80, marks.slice(0, 2)], [120, marks.slice(0, 2)], [290, marks.slice(2)], [330, marks.slice(2)]]) {
+    assert.equal(tracker.sample(frame, time, false, editing).direction, undefined);
+  }
+  assert.equal(tracker.sample(marks.slice(2), 370, false).direction, undefined);
+  assert.equal(tracker.sample(marks.slice(2), 410, false).direction, undefined);
 });

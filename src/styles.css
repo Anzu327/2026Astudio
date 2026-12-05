@@ -70,3 +70,35 @@
 .hand-camera-debug .picking-page-corners {
   cursor: crosshair;
 }
+
+.hand-camera-debug.red-corner-panel {
+  width: min(480px, calc(100vw - 28px));
+}
+.red-corner-panel .camera-buttons {
+  flex-wrap: wrap;
+}
+.red-corner-panel .adjusting-red-corners {
+  cursor: crosshair;
+  touch-action: none;
+}
+.red-corner-tools {
+  padding: 5px;
+}
+.red-corner-tools label {
+  display: grid;
+  grid-template-columns: 9em minmax(0, 1fr) 3ch;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 7px;
+}
+.red-corner-tools input {
+  width: 100%;
+  margin: 0;
+  accent-color: #B9A2CF;
+}
+.red-corner-tools output {
+  text-align: right;
+}
+.red-corner-tools p:empty {
+  display: none;
+}

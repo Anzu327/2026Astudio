@@ -2,6 +2,7 @@ import type {Marker, MarkerPair, Point} from './physicalPage';
 import {pageLuma, type LumaFrame} from './pageEdge';
 import {bookStartTop, type BookRegion} from './bookRegion';
 import {supportsRedCornerBridge} from './redCornerBridge';
+import {defaultRedCornerSettings, redCornerRadii, type RedCornerSettings} from './redCornerTracker';
 
 type Landmark = {x: number; y: number};
 type DiagnosticFrame = {
@@ -10,7 +11,7 @@ type DiagnosticFrame = {
   otherHands?: Landmark[][];
   pinching?: boolean;
   markers?: Marker[];
-  redCorners?: {anchors: Point[]; occupied: boolean[]};
+  redCorners?: {anchors: Point[]; occupied: boolean[]; counts: number[]};
   guides?: readonly MarkerPair[];
   outlines?: readonly Point[][];
   paperPoints?: Point[];
@@ -36,6 +37,9 @@ export function createHandCameraDebug(controls: {
   calibrate: () => void;
   resetCalibration: () => void;
   changeRedDirection: (reverse: boolean) => void;
+  changeRedSettings: (settings: RedCornerSettings) => void;
+  editRedCorners: (editing: boolean) => void;
+  saveRedCorners: (points: Point[]) => boolean;
 }) {
   const panel = document.createElement('aside');
   panel.className = 'hand-camera-debug';
@@ -96,7 +100,58 @@ export function createHandCameraDebug(controls: {
   reverse.checked = true;
   reverse.addEventListener('change', () => controls.changeRedDirection(reverse.checked));
   reverseLabel.append(reverse, ' 反转翻页方向');
-  calibration.append(method, help, actions, reverseLabel, cornerHint);
+  const redTools = document.createElement('div');
+  redTools.className = 'red-corner-tools';
+  const redActions = document.createElement('div');
+  redActions.className = 'camera-buttons';
+  const redHint = document.createElement('p');
+  redHint.setAttribute('aria-live', 'polite');
+  const cornerNames = ['左上', '左下', '右上', '右下'];
+  let settings = {...defaultRedCornerSettings};
+  let liveAnchors: Point[] = [];
+  let draft: Point[] | undefined;
+  let saving = false;
+  let drag: {pointer: number; index: number} | undefined;
+  const adjust = button('手动调整四角', () => {
+    if (!hasFrame) {
+      redHint.textContent = '请先等待摄像头预览。';
+      return;
+    }
+    draft = liveAnchors.map(point => ({...point}));
+    controls.editRedCorners(true);
+    syncRedEditor();
+  });
+  const save = button('应用四角', () => {
+    if (draft?.length !== 4 || !controls.saveRedCorners(draft)) return;
+    saving = true;
+    syncRedEditor();
+    redHint.textContent = '正在检查四个检测范围。';
+  });
+  const reselect = button('重新点选四角', () => {draft = []; syncRedEditor();});
+  const cancel = button('取消调整', () => finishRedEdit());
+  redActions.append(adjust, save, reselect, cancel);
+  redTools.append(redActions, redHint);
+  for (const [key, name, min, max] of [
+    ['minS', '最低饱和度', 0, 255], ['minV', '最低亮度', 0, 255], ['radius', '检测半径（像素）', 1, 150],
+  ] as const) {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    const value = document.createElement('output');
+    input.type = 'range';
+    input.min = String(min);
+    input.max = String(max);
+    input.value = String(settings[key]);
+    input.setAttribute('aria-label', name);
+    value.value = input.value;
+    input.addEventListener('input', () => {
+      value.value = input.value;
+      settings = {...settings, [key]: input.valueAsNumber};
+      controls.changeRedSettings(settings);
+    });
+    label.append(name, input, value);
+    redTools.append(label);
+  }
+  calibration.append(method, help, actions, reverseLabel, redTools, cornerHint);
   panel.append(buttons, device, canvas, caption, calibration);
 
   let presses = 0, firstPress = 0;
@@ -105,11 +160,37 @@ export function createHandCameraDebug(controls: {
   let hasFrame = false;
   let frozen: {frame: LumaFrame; corners: Point[]} | undefined;
 
+  function syncRedEditor() {
+    adjust.hidden = !!draft;
+    save.hidden = reselect.hidden = cancel.hidden = !draft;
+    save.disabled = saving || draft?.length !== 4;
+    cancel.disabled = reselect.disabled = saving;
+    capture.disabled = !!draft;
+    canvas.classList.toggle('adjusting-red-corners', !!draft);
+    redHint.textContent = !draft ? '' : draft.length < 4
+      ? `请在预览中点选${cornerNames[draft.length]}红点。`
+      : '拖动四个十字对准红点，然后点应用四角。';
+  }
+
+  function finishRedEdit() {
+    if (draft) controls.editRedCorners(false);
+    draft = undefined;
+    saving = false;
+    drag = undefined;
+    syncRedEditor();
+  }
+
   function updateCameraVisibility() {
     const external = mode === 'paper' && method.value === 'red-corners';
     device.hidden = external;
     canvas.hidden = external;
-    reverseLabel.hidden = method.value !== 'red-corners-browser';
+    const red = mode === 'paper' && method.value === 'red-corners-browser';
+    reverseLabel.hidden = redTools.hidden = !red;
+    panel.classList.toggle('red-corner-panel', red);
+    if (!red) {
+      finishRedEdit();
+      liveAnchors = [];
+    }
   }
 
   function clearFrozen() {
@@ -128,6 +209,36 @@ export function createHandCameraDebug(controls: {
     context.lineWidth = 2;
     context.stroke();
   }
+
+  const previewPoint = (event: PointerEvent) => {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)),
+      y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)),
+    };
+  };
+  canvas.addEventListener('pointerdown', event => {
+    if (!draft || saving || event.button !== 0 || drag) return;
+    const point = previewPoint(event);
+    let index = draft.length;
+    if (draft.length < 4) draft.push(point);
+    else {
+      index = draft.reduce((best, item, candidate) =>
+        Math.hypot(item.x - point.x, item.y - point.y) < Math.hypot(draft![best].x - point.x, draft![best].y - point.y)
+          ? candidate : best, 0);
+      if (Math.hypot(draft[index].x - point.x, draft[index].y - point.y) > .09) return;
+    }
+    canvas.setPointerCapture(event.pointerId);
+    drag = {pointer: event.pointerId, index};
+    event.preventDefault();
+    syncRedEditor();
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (draft && !saving && drag?.pointer === event.pointerId) draft[drag.index] = previewPoint(event);
+  });
+  canvas.addEventListener('lostpointercapture', event => {
+    if (drag?.pointer === event.pointerId) drag = undefined;
+  });
 
   canvas.addEventListener('click', event => {
     if (!frozen) return;
@@ -168,6 +279,7 @@ export function createHandCameraDebug(controls: {
     if (panel.hidden) show();
     else {
       panel.hidden = true;
+      finishRedEdit();
       lastGesture = undefined;
       clearFrozen();
       hasFrame = false;
@@ -182,10 +294,20 @@ export function createHandCameraDebug(controls: {
     document.body.append(panel);
   }
   window.addEventListener('keydown', onKey);
+  syncRedEditor();
 
   return {
     get visible() {return !panel.hidden;},
     show,
+    finishRedCalibration(success: boolean) {
+      if (!draft) return;
+      if (success) finishRedEdit();
+      else {
+        saving = false;
+        syncRedEditor();
+        redHint.textContent = '四个范围需各识别到一个红点。调整后再应用。';
+      }
+    },
     freezeEdgePose() {
       if (!hasFrame || !context) return false;
       if (frozen) {
@@ -232,6 +354,8 @@ export function createHandCameraDebug(controls: {
       capture.hidden = complete || method.value === 'edge' || method.value === 'surface' || reset.hidden;
     },
     setStatus(text: string) {
+      finishRedEdit();
+      liveAnchors = [];
       status = text;
       clearFrozen();
       hasFrame = false;
@@ -290,8 +414,36 @@ export function createHandCameraDebug(controls: {
           context.stroke();
           context.setLineDash([]);
         }
-        redCorners?.anchors.forEach((point, index) => dot(point, redCorners.occupied[index] ? '#acffe0' : '#ffe2a0'));
-        for (const p of redCorners?.anchors.length ? [] : markers ?? []) {
+        if (redCorners) {
+          liveAnchors = redCorners.anchors;
+          const points = draft ?? liveAnchors;
+          const radii = redCornerRadii(points, width, height, settings.radius);
+          points.forEach((point, index) => {
+            const x = point.x * width, y = point.y * height;
+            const count = draft
+              ? markers?.find(mark => Math.hypot(mark.x * width - x, mark.y * height - y) < radii[index])?.area ?? 0
+              : redCorners.counts[index] ?? 0;
+            const color = (draft ? count > 0 : redCorners.occupied[index]) ? '#acffe0' : '#ffe2a0';
+            context.strokeStyle = context.fillStyle = color;
+            context.lineWidth = 1.5;
+            context.beginPath();
+            context.arc(x, y, radii[index], 0, 2 * Math.PI);
+            context.moveTo(x - 4, y); context.lineTo(x + 4, y);
+            context.moveTo(x, y - 4); context.lineTo(x, y + 4);
+            context.stroke();
+            context.font = '13px system-ui';
+            const labelY = y < 24 ? y + 15 : y - 7;
+            context.textAlign = x > width * .68 ? 'right' : 'left';
+            const labelX = x + (context.textAlign === 'right' ? -7 : 7);
+            context.strokeStyle = '#101015';
+            context.lineWidth = 3;
+            const label = `${cornerNames[index]} ${count}`;
+            context.strokeText(label, labelX, labelY);
+            context.fillText(label, labelX, labelY);
+          });
+          context.textAlign = 'start';
+        }
+        for (const p of draft?.length || redCorners?.anchors.length ? [] : markers ?? []) {
           context.strokeStyle = '#ff83db';
           context.lineWidth = 2;
           context.beginPath();

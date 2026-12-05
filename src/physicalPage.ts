@@ -13,14 +13,14 @@ const MATCH_RADIUS = .028;
 const REST_RADIUS = .011;
 const LOST_MS = 500;
 
-export function findPageMarkers({data, width, height}: ImageData, color: 'magenta' | 'red' = 'magenta'): Marker[] {
+export function findPageMarkers({data, width, height}: ImageData, color: 'magenta' | 'red' = 'magenta', minS = 95, minV = 75): Marker[] {
   const size = width * height;
   const mask = new Uint8Array(size);
   for (let i = 0; i < size; i++) {
     const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
     if (color === 'red') {
       const chroma = r - Math.min(g, b);
-      if (r >= 75 && chroma * 255 >= 95 * r && Math.abs(g - b) * 3 <= chroma) mask[i] = 1;
+      if (chroma > 0 && r >= minV && chroma * 255 >= minS * r && Math.abs(g - b) * 3 <= chroma) mask[i] = 1;
     } else if (r > 105 && b > 55 && r - g > 55 && b - g > 24) mask[i] = 1;
   }
   const queue = new Int32Array(size);

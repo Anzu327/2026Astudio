@@ -7,7 +7,7 @@ import {calibratePageGeometry, createPhysicalPageTracker, type Marker, type Mark
 import type {createPageSurfaceTracker} from './pageSurface';
 import {createPageEdgeTracker, type EdgeCalibration, type LumaFrame} from './pageEdge';
 import {connectRedCornerTracker, redCornerOutcomes, supportsRedCornerBridge, type RedCornerTurnResult} from './redCornerBridge';
-import type {createRedCornerTracker} from './redCornerTracker';
+import {defaultRedCornerSettings, type createRedCornerTracker} from './redCornerTracker';
 
 type CameraAssets = Record<string, string>;
 const reconnectDelays = [500, 1000, 2000, 4000];
@@ -50,6 +50,8 @@ export function startHandCamera({onSwipe, onRedCornerTurn, onPinch, canSwipe, ca
   const usesRedCorners = () => mode === 'paper' && paperMethod === 'red-corners';
   const usesBrowserRedCorners = () => mode === 'paper' && paperMethod === 'red-corners-browser';
   let redAnchors: Marker[] = [];
+  let redSettings = defaultRedCornerSettings;
+  let editingRedCorners = false;
   let reverseRedDirection = true;
   let redTurnMessage = {text: '', until: 0};
   const tracksHandPage = () => mode === 'paper' && paperMethod === 'hand-track';
@@ -101,6 +103,20 @@ export function startHandCamera({onSwipe, onRedCornerTurn, onPinch, canSwipe, ca
     },
     changeRedDirection(reverse) {
       reverseRedDirection = reverse;
+    },
+    changeRedSettings(settings) {
+      redSettings = settings;
+      worker?.postMessage({type: 'red-corner-settings', settings});
+    },
+    editRedCorners(editing) {
+      editingRedCorners = editing;
+      redTurnMessage = {text: '', until: 0};
+      worker?.postMessage({type: 'red-corner-editing', editing});
+    },
+    saveRedCorners(points) {
+      if (!worker) return false;
+      worker.postMessage({type: 'red-corner-calibration', points});
+      return true;
     },
     calibrate() {
       if (usesBrowserRedCorners()) {
@@ -373,12 +389,16 @@ export function startHandCamera({onSwipe, onRedCornerTurn, onPinch, canSwipe, ca
       if (usesBrowserRedCorners() && data.red) {
         const red: ReturnType<ReturnType<typeof createRedCornerTracker>['sample']> = data.red;
         redAnchors = red.anchors;
-        if (data.calibrationAttempt) updateCalibration(red.calibrationSucceeded ? '' : '未找到四个分开的红点。请放平书本，让红点完整入镜后重试。');
-        if (red.direction && elapsed < 350) {
+        if (data.calibrationAttempt) {
+          if (data.manualCalibration) debug.finishRedCalibration(red.calibrationSucceeded);
+          updateCalibration(red.calibrationSucceeded ? '' : '四个范围内需要各有一个红点。请调整位置、阈值或半径后重试。');
+        }
+        if (red.direction && elapsed < 350 && !editingRedCorners) {
           const direction = reverseRedDirection ? -red.direction as -1 | 1 : red.direction;
           redTurnMessage = {text: redCornerOutcomes[onRedCornerTurn(direction)], until: performance.now() + 900};
         }
-        paperStatus = performance.now() < redTurnMessage.until ? redTurnMessage.text
+        paperStatus = editingRedCorners ? '正在调整四角 · 翻页已暂停'
+          : performance.now() < redTurnMessage.until ? redTurnMessage.text
           : red.ready ? `红点 ${red.occupied.filter(Boolean).length}/4 · ${red.phase === 'turn' ? '正在识别翻页' : '等待翻页'}`
             : '等待校准四个红点';
       } else if (data.paper && (elapsed < 350 || data.auto?.calibration) &&
@@ -484,6 +504,8 @@ export function startHandCamera({onSwipe, onRedCornerTurn, onPinch, canSwipe, ca
       base: new URL(import.meta.env.BASE_URL, document.baseURI).href,
       embedded: window.__carapaceCameraAssets,
       redAnchors,
+      redSettings,
+      editingRedCorners,
     });
     sendEdgeCalibration();
     timer = window.setTimeout(() => recover('摄像头追踪启动超时'), 30000);

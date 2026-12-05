@@ -42,6 +42,8 @@ Press `C` three times within one second to open the upper-left camera panel. Sel
 
 Open the Pages URL with `?camera=red-corners` and allow camera access. It opens the four-red-corner calibration panel. From the standard book URL, press `C` three times and select **实体书翻页** → **色标 · 四角红点（浏览器）**. Connect a USB camera if needed and select it from **摄像头来源**. With the book flat, the spine near vertical and the four outer red pen marks in view, click **校准四个红点**. Align the electronic book with the physical spread before turning. Use **反转翻页方向** if the physical direction and electronic direction differ. Tracking runs in the browser's local Worker.
 
+Each circle shows the detection range and matched red pixel count. Use **手动调整四角** to drag an existing corner, or click the four red marks in the order shown if automatic calibration missed them. **应用四角** checks all four marks before resuming page turns. The three sliders adjust minimum saturation, minimum brightness and detection radius in preview pixels.
+
 ### Local OpenCV alternative
 
 Double-click **Start Red Corner Camera.command** on macOS or **Start Red Corner Camera.cmd** on Windows. These launchers use Python 3 to start OpenCV and open the standalone book with the red-corner mode selected. The first run creates a local environment and installs OpenCV and websockets, so it needs internet access. Later launches can run offline. The launchers start in the reversed direction for the front-camera setup. Press `R` in OpenCV if your camera shows the pages in reading order. To move the setup, keep the launcher, `CARAPACE.html`, `requirements-camera.txt` and both red-corner Python scripts in their original folder structure. Create the virtual environment anew on the destination computer.

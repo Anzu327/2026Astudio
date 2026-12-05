@@ -11,7 +11,8 @@ import {createPageAutoCalibrator} from './pageAutoCalibration';
 import type {PaperMethod} from './handCameraDebug';
 import {findPageMarkers} from './physicalPage';
 import {createPageEdgeScanner, pageLuma, type EdgeCalibration} from './pageEdge';
-import {createRedCornerTracker} from './redCornerTracker';
+import {createRedCornerTracker, defaultRedCornerSettings} from './redCornerTracker';
+import type {Point} from './physicalPage';
 
 const scope = self as unknown as {
   onmessage: (event: MessageEvent) => void;
@@ -35,12 +36,24 @@ let edgeGeneration = 0;
 let scanEdge: ReturnType<typeof createPageEdgeScanner> | undefined;
 let paperCanvas: OffscreenCanvasRenderingContext2D | null = null;
 let redCorners = createRedCornerTracker();
-let calibrateRedCorners = false;
+let calibrateRedCorners: boolean | Point[] = false;
+let redSettings = defaultRedCornerSettings;
+let editingRedCorners = false;
 
 scope.onmessage = async ({data}) => {
   try {
     if (data.type === 'red-corner-calibration') {
-      calibrateRedCorners = true;
+      calibrateRedCorners = data.points ?? true;
+      return;
+    }
+    if (data.type === 'red-corner-settings') {
+      redSettings = data.settings;
+      redCorners.resetTracking();
+      return;
+    }
+    if (data.type === 'red-corner-editing') {
+      editingRedCorners = data.editing;
+      redCorners.resetTracking();
       return;
     }
     if (data.type === 'edge-calibration') {
@@ -52,7 +65,11 @@ scope.onmessage = async ({data}) => {
     }
     if (data.type === 'init') {
       if (data.mode === 'paper') paperMethod = data.paperMethod;
-      if (paperMethod === 'red-corners-browser') redCorners = createRedCornerTracker(data.redAnchors);
+      if (paperMethod === 'red-corners-browser') {
+        redCorners = createRedCornerTracker(data.redAnchors);
+        redSettings = data.redSettings;
+        editingRedCorners = data.editingRedCorners;
+      }
       if (data.mode === 'paper' && paperMethod !== 'hand-track') {
         paperCanvas = new OffscreenCanvas(1, 1).getContext('2d', {willReadFrequently: true});
         if (!paperCanvas) throw new Error('Paper tracking canvas unavailable');
@@ -95,9 +112,11 @@ scope.onmessage = async ({data}) => {
           paperCanvas.drawImage(bitmap, 0, 0);
           const image = paperCanvas.getImageData(0, 0, width, height);
           if (paperMethod === 'red-corners-browser') {
-            const markers = findPageMarkers(image, 'red');
-            const red = redCorners.sample(markers, data.time, calibrateRedCorners);
-            tracking = {red, markers, calibrationAttempt: calibrateRedCorners};
+            const markers = findPageMarkers(image, 'red', redSettings.minS, redSettings.minV);
+            const red = redCorners.sample(markers, data.time, calibrateRedCorners, {
+              width, height, radius: redSettings.radius, editing: editingRedCorners,
+            });
+            tracking = {red, markers, calibrationAttempt: Boolean(calibrateRedCorners), manualCalibration: Array.isArray(calibrateRedCorners)};
             calibrateRedCorners = false;
           } else if (paperMethod === 'marker') {
             tracking = {markers: findPageMarkers(image)};

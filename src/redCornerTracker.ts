@@ -2,6 +2,13 @@ import type {Marker, Point} from './physicalPage';
 
 type Direction = -1 | 1;
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+export type RedCornerSettings = {minS: number; minV: number; radius: number};
+export const defaultRedCornerSettings: RedCornerSettings = {minS: 95, minV: 75, radius: 26};
+
+export function redCornerRadii(points: Point[], width: number, height: number, requested: number) {
+  return points.map((point, index) => Math.min(requested, ...points.map((other, otherIndex) =>
+    otherIndex === index ? Infinity : .45 * Math.hypot((other.x - point.x) * width, (other.y - point.y) * height))));
+}
 
 function findCorners(markers: Marker[]): Marker[] {
   const byX = [...markers].sort((a, b) => a.x - b.x);
@@ -108,10 +115,28 @@ export function createRedCornerTracker(initial: Marker[] = []) {
   }
 
   return {
-    sample(markers: Marker[], time: number, calibrate: boolean) {
+    resetTracking: () => reset(),
+    sample(markers: Marker[], time: number, calibration: boolean | Point[], options = {
+      width: 480, height: 480, radius: defaultRedCornerSettings.radius, editing: false,
+    }) {
+      const {width, height, radius, editing} = options;
+      const nativeDistance = (a: Point, b: Point) => Math.hypot((a.x - b.x) * width, (a.y - b.y) * height);
+      const match = (points: Point[], minimumAreas: number[]) => {
+        const radii = redCornerRadii(points, width, height, radius);
+        return points.map((point, index) => markers.find(marker => marker.area >= minimumAreas[index]
+          && nativeDistance(point, marker) < radii[index]));
+      };
       let calibrationSucceeded = false;
-      if (calibrate) {
-        const corners = findCorners(markers);
+      if (calibration) {
+        let corners: Marker[] = [];
+        if (calibration === true) corners = findCorners(markers);
+        else if (calibration.length === 4) {
+          const [lt, lb, rt, rb] = calibration;
+          if (Math.max(lt.x, lb.x) < Math.min(rt.x, rb.x) && lt.y < lb.y && rt.y < rb.y) {
+            const matches = match(calibration, [7, 7, 7, 7]);
+            if (matches.every(Boolean)) corners = calibration.map((point, index) => ({...point, area: matches[index]!.area}));
+          }
+        }
         if (corners.length) {
           anchors = corners;
           occupied = [true, true, true, true];
@@ -120,24 +145,24 @@ export function createRedCornerTracker(initial: Marker[] = []) {
           calibrationSucceeded = true;
         }
       }
-      if (!anchors.length) return {anchors, occupied, ready: false, direction: undefined, calibrationSucceeded};
-      const matches = anchors.map((anchor, index) => {
-        const radius = Math.min(.055, ...anchors.filter(other => other !== anchor).map(other => .45 * distance(anchor, other)));
-        return markers.find(mark => mark.area >= anchor.area * (occupied[index] ? .20 : .35)
-          && distance(anchor, mark) < radius);
-      });
+      const previewPoints = Array.isArray(calibration) && !calibrationSucceeded ? calibration : anchors;
+      const previewMatches = match(previewPoints, previewPoints.map(() => 7));
+      const counts = previewMatches.map(mark => mark?.area ?? 0);
+      if (editing) reset();
+      if (!anchors.length) return {anchors, occupied, ready: false, direction: undefined, calibrationSucceeded, counts};
+      const matches = match(anchors, anchors.map((anchor, index) => anchor.area * (occupied[index] ? .20 : .35)));
       occupied = matches.map(Boolean);
       const left = occupied.slice(0, 2).filter(Boolean).length;
       const right = occupied.slice(2).filter(Boolean).length;
-      const turn = track(left, right, time);
-      if (left === 2 && right === 2 && phase === 'idle') {
+      const turn = editing ? undefined : track(left, right, time);
+      if (!editing && left === 2 && right === 2 && phase === 'idle') {
         anchors = anchors.map((anchor, index) => {
           const mark = matches[index]!;
           if (distance(anchor, mark) > .018) return anchor;
           return {...anchor, x: anchor.x + (mark.x - anchor.x) * .06, y: anchor.y + (mark.y - anchor.y) * .06};
         });
       }
-      return {anchors, occupied, ready: true, phase, direction: turn, calibrationSucceeded};
+      return {anchors, occupied, ready: true, phase, direction: turn, calibrationSucceeded, counts};
     },
   };
 }
