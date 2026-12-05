@@ -165,22 +165,27 @@ export function createHandCameraDebug(controls: {
     }
     if (++presses !== 3) return;
     presses = 0;
-    panel.hidden = !panel.hidden;
-    if (panel.hidden) {
+    if (panel.hidden) show();
+    else {
+      panel.hidden = true;
       lastGesture = undefined;
       clearFrozen();
       hasFrame = false;
       context?.clearRect(0, 0, canvas.width, canvas.height);
       panel.remove();
-    } else {
-      caption.textContent = status;
-      document.body.append(panel);
     }
+  }
+  function show() {
+    if (!panel.hidden) return;
+    panel.hidden = false;
+    caption.textContent = status;
+    document.body.append(panel);
   }
   window.addEventListener('keydown', onKey);
 
   return {
     get visible() {return !panel.hidden;},
+    show,
     freezeEdgePose() {
       if (!hasFrame || !context) return false;
       if (frozen) {

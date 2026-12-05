@@ -40,7 +40,7 @@ Press `C` three times within one second to open the upper-left camera panel. Sel
 
 ### Four red corner marks in the browser
 
-Open the book and allow camera access. Press `C` three times, then select **实体书翻页** → **色标 · 四角红点（浏览器）**. Connect a USB camera if needed and select it from **摄像头来源**. With the book flat, the spine near vertical and the four outer red pen marks in view, click **校准四个红点**. Align the electronic book with the physical spread before turning. Use **反转翻页方向** if the physical direction and electronic direction differ. Tracking runs in the browser's local Worker. The Pages URL with `?camera=red-corners` selects this mode on opening.
+Open the Pages URL with `?camera=red-corners` and allow camera access. It opens the four-red-corner calibration panel. From the standard book URL, press `C` three times and select **实体书翻页** → **色标 · 四角红点（浏览器）**. Connect a USB camera if needed and select it from **摄像头来源**. With the book flat, the spine near vertical and the four outer red pen marks in view, click **校准四个红点**. Align the electronic book with the physical spread before turning. Use **反转翻页方向** if the physical direction and electronic direction differ. Tracking runs in the browser's local Worker.
 
 ### Local OpenCV alternative
 

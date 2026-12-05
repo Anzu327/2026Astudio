@@ -556,6 +556,7 @@ export function startHandCamera({onSwipe, onRedCornerTurn, onPinch, canSwipe, ca
   window.addEventListener('pagehide', hide);
   window.addEventListener('pageshow', show);
   updateCalibration();
+  if (startWithRedCorners && usesBrowserRedCorners()) debug.show();
   void start();
 
   return () => {
