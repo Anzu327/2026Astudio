@@ -12,17 +12,17 @@ export const chapterVisuals:ChapterVisual[] = [
   artwork:{bg:'#101d48',ink:'#e8ddba',accent:'#d6c68f'},
   reading:{bg:'#eee9d9',ink:'#101d48',accent:'#74613b'},
   response:{bg:'#0b1434',ink:'#e8ddba',accent:'#a89b6c'}},
- {album:'沈香学',source:'https://zutomayo.net/release/29/',asset:'shelter',separatorAsset:'separator-02',
+ {album:'沈香学',source:'https://zutomayo.net/release/29/',asset:'shelter',separatorAsset:'separator-02',openingAsset:'album-opening-02',
   separator:{bg:'#c8e1df',ink:'#172d31',accent:'#963f56'},
   artwork:{bg:'#102f34',ink:'#e8eeeb',accent:'#e8eeeb'},
   reading:{bg:'#edf1ef',ink:'#172d31',accent:'#963f56'},
   response:{bg:'#d4a4ad',ink:'#172d31',accent:'#345f65'}},
- {album:'ぐされ',source:'https://zutomayo.net/release/16/',asset:'chainroots',separatorAsset:'separator-03',
+ {album:'ぐされ',source:'https://zutomayo.net/release/16/',asset:'chainroots',separatorAsset:'separator-03',openingAsset:'album-opening-03-calm',
   separator:{bg:'#17394f',ink:'#d5e8ed',accent:'#b6aed5'},
   artwork:{bg:'#17394f',ink:'#d5e8ed',accent:'#b6aed5'},
   reading:{bg:'#ddebf0',ink:'#17394f',accent:'#62537a'},
   response:{bg:'#123943',ink:'#e3eef1',accent:'#b6aed5'}},
- {album:'朗らかな皮膚とて不服',source:'https://zutomayo.net/release/11/',asset:'current',separatorAsset:'separator-04',openingAsset:'pixel-opening',pixelInk:'#cbe9b8',
+ {album:'朗らかな皮膚とて不服',source:'https://zutomayo.net/release/11/',asset:'current',separatorAsset:'separator-04',openingAsset:'album-opening-04',pixelInk:'#cbe9b8',
   separator:{bg:'#ad86bb',ink:'#282732',accent:'#385337'},
   artwork:{bg:'#ad86bb',ink:'#282732',accent:'#385337'},
   reading:{bg:'#dce8d5',ink:'#282732',accent:'#665073'},
@@ -34,6 +34,7 @@ export const chapterVisuals:ChapterVisual[] = [
   response:{bg:'#294a5b',ink:'#e7eef0',accent:'#c2b9d9'}}
 ];
 
+export const shellPrintAssets=['shell-orbit','shell-boundary','shell-descent','shell-current','shell-contact','fossil-response'];
 export const chapterAssetNames=chapterVisuals.flatMap(v=>[v.asset,v.separatorAsset,...(v.backgroundAsset?[v.backgroundAsset]:[]),...(v.openingAsset?[v.openingAsset]:[])]);
 
 export function originalChapterVisual(id:number){

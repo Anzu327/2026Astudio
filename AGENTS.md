@@ -96,6 +96,10 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 
 - Remove all remaining large HONG KONG ornamental letterforms from the cover artwork, including the upper left/right stretched ivory glyphs. Preserve the ring and nonverbal ribbons; fill their footprints with matching forest and fog.
 
+## Front cover embossing
+
+- Match the supplied embossed red print reference in material, not palette or layout: the existing front-cover type should feel pressed up from the same paper, with continuous surface color and texture over the letter faces, rounded slopes, directional highlights and a close contact shadow. Use the glyph relief to shape the light; avoid opaque ink faces, duplicated offsets and graphic outlines. Keep the cover art, type anatomy and placement. Apply only to the front cover; the back cover and interiors retain their current treatment.
+
 ## Prologue name interaction
 
 - On P02, hovering ZUTOMAYO disperses its printed ink into particles and reforms the complete Japanese name ずっと真夜中でいいのに。. Leaving reverses the morph. Keep the surrounding introduction and page layout intact; use the existing page surface so the effect follows book geometry. Reduced-motion mode changes the name directly.
@@ -154,3 +158,75 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 ## Epilogue translation
 
 - P33 also prints the existing direct English translation of its Japanese passage beneath the Japanese: “If we are going to be bound to the past, / why not cherish it tenderly?” Keep the quiet paper, shell illustration and P34 layout intact.
+
+## Narrative continuity revision after v1.3
+
+- The complete pre-revision working tree is saved as commit `aefd1349f6536dea8b15a3feaad05ad34009eaa9`, message `v1.3`; no tag or push.
+- Keep 36 interior pages. P02 now separates a qualified paraphrase of the MC themes retained in this document from the author's shell response. The repository has no verbatim MC transcript: do not fabricate a quotation. P01 remains unchanged. Retain the name-particle morph and reserve width for the complete Japanese name.
+- First through fourth reading spreads replace redundant opening excerpts with 100–140-word, 2–3-paragraph original English responses distributed across the spread. Keep unique translations, especially “It is not that I am running away.” Fifth chapter retains supplementary complete passages and the walk line. Complete selected Japanese passages and direct English translations remain available at least once.
+- Reading questions progress from apparent motion, to a boundary enabling meeting, to inward settling, to quiet unseen life, to recognising other lives' impressions. No invented personal history or triumphant recovery ending. Added reading text remains 36–40px, approximately 1.45 leading, sharp and horizontal; preserve chapter-specific editorial spacing.
+- The same friendly shell is identified across chapter art through partial scalloped contours, forked ink and hatching: orbit, protective rim, descending roots, pixel current, then botanical/fossil contact. New raster fragments must not replace full-scale main artwork or add illustrations to reading pages.
+- P27–28 retains its official-jacket grid and hinge cell, with a small shell-contact print. P31–32 now carries sparse recognisable botanical pressure impressions, a tiny spiral and paired contact traces. Preserve large typography and all complete text in native paper space.
+- P25–26 reveals its inner ink once after all page-turn layers settle: quiet to 0.5s, reveal 0.5–0.9s, hold to 1.4s, settle to a legible print at 2.6s. It does not loop, restart on hover/resize, or animate complete reading text. Re-entering the spread may repeat it; reduced motion/static fallback shows the final print directly.
+
+## Recognisable album opening plates — chapters 2–4
+
+- Scope is P09–10, P15–16 and P21–22 only. Strengthen first-release standard-jacket recognition through hand-drawn screen-print reconstruction: 沈香学's spiral-wrapped pointed mountain, floating basin and long horizontal clouds; ぐされ's chain-wrapped refrigerator topped with CRT, transitioning into descending roots; 朗らかな皮膚とて不服's green convex CRT face, stepped cabinet and open botanical rear structure.
+- Recognisable refrigerator and CRT silhouettes are explicitly allowed on these openings, superseding earlier avoidance of literal appliances there. Fuse contours with the friendly shell and plants; retain full-scale artwork and native paper reading space.
+- Preserve all existing text, typefaces, sizes, placements, palettes, chapter/page numbering, the 36-page sequence and book interactions. Other spreads and shared response assets remain unchanged. Never reuse chapter five's jacket crop as chapter three artwork.
+- Original official-jacket material may be added to these three openings when needed for recognition; hand-drawn reconstruction remains the primary approach. Source files and generation prompts are recorded in docs/album-opening-assets.md.
+- Opening lower edges must remain substantial: keep the CRT base and descending artwork visible. Withdraw raster ink locally around complete passages, with a modest soft transition rather than fading away a large lower band; never fade complete reading type.
+- Chapter-three opening must be calm and simple: smooth normal refrigerator/CRT contours, few loose chain links and a few broad seaweed/root branches. Remove dense thickets, frilled door edges, black cavities and tangled strands. Do not expose paper through rectangular or panel-like holes in artwork; compose the illustration above the complete passages instead. Chapters three/four now use placement and source composition without reading-space masks or fades.
+
+## Rapid edge clicks
+
+- Preserve the original immediate overlapping page turns for rapid edge clicks and arrow-key input, including original timing, curl and held turns. Do not replace them with ignored input, a serial queue or accelerated playback. Fix premature replacement of exposed stationary page artwork in the rendering layers instead.
+
+## Standalone offline delivery
+
+- Provide a single `CARAPACE.html` in the project root that opens by double-click in a desktop browser, with all scripts, styles, images and fonts embedded. No local server or internet connection should be required. Regenerate with `npm run build:offline`; preserve the existing book design and interactions.
+
+## Camera hand navigation
+
+- Reuse the Milk Frog book's local open-palm swipe detection. Request camera access when the book opens. A viewer's leftward sweep advances one spread and a rightward sweep goes back. Reject the return stroke until the hand is briefly lowered. Only accept gestures when the book is settled and the pointer is free.
+- Also allow a thumb–index pinch anywhere in camera view. The first valid horizontal pull selects the sheet, which follows the hand and can pause or reverse at any angle. Release at or beyond halfway to complete the turn; tracking loss returns the sheet to its starting side. Suppress swipe detection during the grip and briefly after release. Reduced motion retains open-palm swipes.
+- Keep the book-only interface and existing mouse and keyboard turns. Use a local Worker, stop capture when the tab is hidden, and embed the hand model and its runtime in the standalone build.
+
+- Developer diagnostics are hidden by default. Three quick `C` presses toggle an upper-left mirrored camera preview with hand landmarks and gesture status. Hiding the preview leaves hand navigation active.
+
+- The triple-C diagnostics panel is in Simplified Chinese, with hand-gesture and physical-book modes and a camera source selector. The book itself retains its existing language choices. Physical-book mode defaults to markerless paper-edge tracking and retains a selectable magenta-marker method. With the camera and book fixed, calibrate the same leaf flat left, upright and flat right. For the markerless method, freeze each pose and identify the two outer corners in the preview. Use continuous progress in either direction and hold the last tracked position briefly through occlusion. Sustained tracking loss cancels the turn. Keep the reader book-only when diagnostics are hidden.
+
+- Physical-book mode now defaults to automatic markerless calibration. From a stationary open book, learn the outer edge trajectory from one slow, complete page turn against a contrasting matte surface. The first turn sets up tracking. Subsequent turns synchronize continuously in both directions. Keep the three-pose point-and-click calibration and magenta markers as selectable fallbacks. This supersedes the manual-calibration default.
+
+- Physical-book mode also offers hand-trajectory tracking from a low camera in front of the book on the same tabletop. No calibration is required. Use the front camera's reversed horizontal direction. Track a loose pinch, or accept a visible palm lifting and moving across the book before lowering. The digital turn follows the hand in either direction, including pauses and reversals. Use 30% of the camera image width for the full tracked turn and ease into the resting page after release. Finishing the action at or beyond halfway completes the turn. Sustained tracking loss returns it to the starting side. Keep automatic paper-edge tracking as the default.
+- In hand-trajectory mode, automatically locate the flat book before arming a gesture. Require the pinch or palm lift to originate near the detected paper, then let the hand rise beyond the book during the turn. Show the detected book bounds in diagnostics. Ignore gestures when the book cannot be located.
+- Automatic book localization supports white and pale yellow paper on a light tabletop. Use paper color and shape together, including when the tabletop and paper have similar brightness.
+- Extend the hand-trajectory start area toward the reader for bottom-edge and bottom-corner turns. With the camera facing the reader from across the book, this strip is above the detected book in the preview. Show it with a dashed line and keep the original limits on the other three sides.
+
+- The uncalibrated hand-trajectory mode combines the hand and paper. The hand controls continuous progress. Confirm movement in the nearby paper outside the hand landmarks before committing a completed turn. If only a hand moves, let the digital sheet settle back.
+- Detect up to two hands in uncalibrated physical-book mode. Keep the active hand through the turn, reject ambiguous handoffs, and exclude both hands from paper evidence. After a confirmed turn, require a fresh stable paper reference before rearming and reject the immediate reverse return stroke. Keep deliberate turns in both directions.
+
+## A1 companion poster exploration
+
+- Create a separate A1 portrait companion poster exploring the cover's reversed color relationships. Typography is a primary visual element: bold, cool, abstract experimental CARAPACE lettering is welcome. Develop one preview first; keep the book itself unchanged. A visual concept preview is distinct from a final print-ready A1 file.
+- Poster refinement: create normal and reversed palettes as a matched pair. Simplify the central illustration to smooth, continuous friendly shell contours with sparse broad botanical/current forms; remove fragmented tiny roots, dense speckles and intricate clutter. Remove bottom small copy. Use vector typography and illustration for A1 output, with editable SVG handoff for Figma; do not label an enlarged generated raster as print-ready.
+- The first generated poster (`output/poster/CARAPACE-A1-concept-01.png`) is the selected visual source of truth. The later flat vector redesign was rejected: preserve the first image's custom giant letterforms, forest, orbital ring, ribbons, density and print character. Simplification is local to the central shell's fragmented detail, not permission to redesign the entire poster. Use the open Figma desktop document when available.
+- Whole-image automatic vector tracing was rejected for fragmented shapes. Rebuild with clean intentional curves for display typography, shell, orbital lines and ribbons, plus a soft high-resolution raster forest background. Display letters may use solid color with no gradients. Preserve the selected poster's expressive letter anatomy and dense interlocking layout; do not revert to the earlier flat icon composition. Deliver both palettes as editable layered compositions and distinguish vector sharpness from raster resolution and color proofing.
+
+
+## Monocular curved-paper prototype
+
+- Default physical-book mode is now **无标记 · 单目曲面追踪**, following the user-selected BFS-Solo reference. Supersedes the previous default, with automatic/manual paper edge, magenta markers and hand trajectory still selectable.
+- Use one fixed camera, an unmarked sheet and a flat-spread reference. Fit an inextensible curved sheet around the spine using evidence from multiple projected boundaries. Drive continuous progress in both directions and allow pauses. Hold through brief loss and cancel sustained loss. Treat the fitted curve as a simplified estimate, with landing inferred from the observed turn and a return to a flat spread. Full 3D scanning, unwrapping and absolute page recognition are outside this prototype.
+
+
+- The monocular camera tracking prototype must use forward/backward frame-to-frame paper feature matches and require spatially distributed evidence when the leaf has enough texture. Use perspective from the flat spread and retain the curve fit. Distinguish newly exposed paper from the resting stack after a face change. Track pauses and reversals on either side of the middle, use a stationary flat reference after landing, and reject movement of both stacks. Show the inlier paper points and the fitted outline in diagnostics. Test the full turn sequence, ambiguous mid-turn views and false inputs before replacing the offline file. Real camera performance requires a continuous physical-book recording for verification.
+
+- For ruled or low-texture paper, do not let feature matches on the stationary stack prevent a moving leaf from starting. A corroborated moving outline may start a turn when feature tracking drops out. Require a visible paper body and consistent displacement from the same starting side before relying on the contour. Rearm using the stable book footprint so background motion does not suppress the next turn. Diagnostics distinguish readiness, direction confirmation, missing evidence, and rearming.
+
+- Keep the four-red-corner method selectable in the triple-C physical-book panel. Python/OpenCV owns the USB camera and sends live plain-text next/prev commands over loopback. Calibrate the four thick red pen marks with C on a flat spread. Persist anchors, resolution and sliders locally. Measure red pixels with per-corner hysteresis and bounded resting anchor adaptation.
+- Red-corner tracking uses two-frame lift, crossing and landing confirmation. Trigger across the spine when possible and use flat settlement as fallback. Rearm for rapid same-direction turns before landing while suppressing reverse rebound. Display state, last trigger type and corner pixel counts in OpenCV.
+- The camera facing the reader may show the pages reversed. Support reverse direction via `--reverse` and `R` without resetting calibration.
+- Use 560 ms digital red-corner turns, at most three flying leaves and two pending commands. Keep both covers as red-corner boundaries. Clear pending commands on manual takeover, hiding the page or destroying the book.
+- Provide separate double-click launchers for macOS and Windows that start the red-corner OpenCV process and open the standalone book already in that mode. Default these launchers to the user's reversed front-camera orientation. Keep the standalone HTML usable on its own.
+- GitHub Pages also offers **色标 · 四角红点（浏览器）** in the triple-C physical-book panel. The local Worker tracks the four calibrated marks with the existing lift, crossing and landing rules and uses the same digital turn path. Provide a direction toggle for the reversed front-camera setup. Keep the optional local OpenCV launchers.

@@ -6,12 +6,14 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && node scripts/prepare-sites-build.mjs",
+    "build:offline": "node scripts/build-offline.mjs",
     "preview": "vite preview",
     "test:sites": "node --test tests/sites-worker.test.mjs",
     "check": "tsc --noEmit",
-    "test:book": "node --test tests/book-model.test.mjs"
+    "test:book": "node --test tests/book-model.test.mjs tests/hand-swipe.test.mjs tests/hand-pinch.test.mjs tests/page-edge.test.mjs tests/page-surface.test.mjs tests/red-corner-tracker.test.mjs"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "0.10.32",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.186.0",

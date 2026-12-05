@@ -36,20 +36,17 @@ function pair(c:CanvasRenderingContext2D,p:Page,x:number,y:number,width:number,s
  for(const b of p.blocks){y=block(c,p,b,x,y,width,b.lang==='ja'?size:size+1)+32;if(b.role==='translation')y+=25;}return y;
 }
 function original(c:CanvasRenderingContext2D,p:Page){
- const b=p.blocks[0],parts=b.text.split('\n\n');
- const mode=p.layout;
- let size=36,leading=1.45;
- const x=mode==='reading-companions'?135:mode==='reading-shell'?142:80;
- const widths=mode==='reading-shell'?[616,616,616]:mode==='reading-companions'?[630,630,630]:mode==='reading-motion'?[710,610,610]:[710,660,660];
- const xs=mode==='reading-motion'?[80,180,180]:mode==='reading-thunder'?[80,130,130]:mode==='reading-roots'?[80,105,130]:[x,x,x];
- let y=mode==='reading-shell'?330:mode==='reading-companions'?300:255;
- const available=H-90-y;
- const total=()=>parts.reduce((sum,t,i)=>sum+measure(c,t,widths[i],size,BODY,leading),0)+(parts.length-1)*32;
- // Keep readable type; tighten paragraph spacing/leading before changing type size.
- if(total()>available)leading=1.38;
- if(total()>available)size=34;
- if(total()>available)throw new Error(`Reflection needs editorial shortening on page ${p.id}`);
- parts.forEach((t,i)=>{y=block(c,p,{...b,text:t},xs[i],y,widths[i],size,leading)+32;});
+ const isLeft=!!(p.id%2),mode=p.layout;
+ const b=p.blocks.find(b=>b.role==='original');if(!b)return;
+ const parts=b.text.split('\n\n');
+ const size=mode==='reading-companions'?36:mode==='reading-motion'||(mode==='reading-thunder'&&isLeft)?40:38;
+ const widths=mode==='reading-shell'?[616,616,616]:mode==='reading-companions'?[660,660,660]:mode==='reading-roots'&&isLeft?[550,550,550]:mode==='reading-motion'?[710,610,610]:[660,660,660];
+ const xs=mode==='reading-shell'?[142,142,142]:mode==='reading-companions'?[115,115,115]:mode==='reading-motion'?[80,180,180]:mode==='reading-thunder'?[80,130,130]:mode==='reading-roots'?[95,130,130]:[80,80,80];
+ let y=isLeft?(mode==='reading-shell'?390:mode==='reading-roots'?360:mode==='reading-thunder'?330:360):(mode==='reading-shell'?330:mode==='reading-companions'?265:255);
+ const total=parts.reduce((sum,t,i)=>sum+measure(c,t,widths[i],size,BODY,1.45),0)+(parts.length-1)*32;
+ if(y+total>H-90)throw new Error(`Reflection needs editorial shortening on page ${p.id}`);
+ parts.forEach((t,i)=>{y=block(c,p,{...b,text:t},xs[i],y,widths[i],size,1.45)+32;});
+ for(const extra of p.blocks.filter(b=>b.role!=='original'))block(c,p,extra,xs[0],Math.max(y+70,860),widths[0],38);
 }
 function separatorArtwork(c:CanvasRenderingContext2D,p:Page,assets:Assets){
  const image=assets[chapterVisuals[p.chapterNumber-1].separatorAsset];if(!image)return;
@@ -100,25 +97,17 @@ function chapter(c:CanvasRenderingContext2D,p:Page,assets:Assets){
 }
 function reading(c:CanvasRenderingContext2D,p:Page){
  const ch=chapters[p.chapterNumber!-1],isLeft=!!(p.id%2);
- if(p.cue)block(c,p,{role:'original',lang:'en',text:p.cue},p.layout==='reading-companions'?135:80,45,670,40);
+ if(p.cue)block(c,p,{role:'original',lang:'en',text:p.cue},p.layout==='reading-companions'?115:80,45,670,40);
  if(p.layout==='reading-shell'){
   c.save();c.strokeStyle=p.ink;c.globalAlpha=.25;c.lineWidth=1;c.strokeRect(55,170,790,940);c.strokeRect(95,210,710,860);c.restore();
   text(c,isLeft?'内 / 外':'A soft boundary',142,244,isLeft?45:46,isLeft?SHIP:BODY);
-  if(isLeft)pair(c,p,142,390,616,38);else original(c,p);
  }else if(p.layout==='reading-roots'&&isLeft){
-  // Source lines remain in order: rightmost column first, then down and left.
-  const ja=p.blocks[0],columns=ja.text.split('\n').flatMap(line=>{
-   const glyphs=[...line],chunks:string[]=[];for(let i=0;i<glyphs.length;i+=18)chunks.push(glyphs.slice(i,i+18).join(''));return chunks;
-  });
-  columns.forEach((t,i)=>vertical(c,t,700-i*110,195,38,SHIP,p.ink));
-  regions.push({page:p.id,role:ja.role,size:38,x:700-(columns.length-1)*110,y:195,width:(columns.length-1)*110+38,bottom:195+Math.max(...columns.map(s=>[...s].length))*38*1.06});
-  rule(c,p,95,935,710);block(c,p,p.blocks[1],95,958,710,36,1.38);
- }else{
-  text(c,isLeft?ch.motif.split(' / ')[0]:ch.motif.split(' / ')[1],p.layout==='reading-companions'?135:80,170,58,BODY,p.ink);
-  if(isLeft&&p.layout==='reading-companions'){let y=270;for(const b of p.blocks)y=block(c,p,b,135,y,630,34)+18;}
-  else if(isLeft)pair(c,p,p.layout==='reading-companions'?135:80,p.layout==='reading-companions'?285:p.layout==='reading-thunder'?290:390,p.layout==='reading-companions'?630:710,p.layout==='reading-companions'||p.layout==='reading-thunder'?34:40);
-  else original(c,p);
- }
+  // The chapter title keeps a vertical relationship; complete prose stays horizontal.
+  vertical(c,ch.name,730,195,38,SHIP,p.ink);
+ }else text(c,isLeft?ch.motif.split(' / ')[0]:ch.motif.split(' / ')[1],p.layout==='reading-companions'?115:80,170,58,BODY,p.ink);
+ if(isLeft&&p.layout==='reading-companions'){
+  let y=265;for(const b of p.blocks)y=block(c,p,b,115,y,660,36,1.45)+22;
+ }else original(c,p);
 }
 export function paintEditorial(page:EditorialPage,canvas:HTMLCanvasElement,assets:Assets,_state:PaintState):PrintedRegion[]{
  const c=canvas.getContext('2d')!;regions=[];c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.clearRect(0,0,W,H);c.textBaseline='top';c.fillStyle=page.bg;c.fillRect(0,0,W,H);c.fillStyle=page.ink;outline=page.bg;

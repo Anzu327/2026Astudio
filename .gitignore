@@ -3,3 +3,9 @@ dist/
 .DS_Store
 qa/
 *.log
+.venv-camera/
+.red_corner_calibration.json
+/CARAPACE.html
+/output/
+/tmp/
+/red_corners_source.txt

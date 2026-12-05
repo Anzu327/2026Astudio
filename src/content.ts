@@ -1,7 +1,7 @@
 import {chapterVisuals,originalChapterVisual} from './chapterVisuals';
 export type Excerpt = {id:string; song:string; ja:string; en:string; source:string};
 export type Page = {id:number; chapter:string; title?:string; text:string; kind:string; bg:string; ink:string; accent?:string; lang:'ja'|'en'; excerptId?:string; asset?:string; interaction?:string; originalId?:number; key?:string; layout?:Layout; blocks?:TextBlock[]; chapterNumber?:number; chapterOpening?:boolean; cue?:string};
-export type TextBlock = {role:'excerpt'|'translation'|'original'|'introduction'; text:string; lang:'ja'|'en'; excerptId?:string};
+export type TextBlock = {role:'excerpt'|'translation'|'original'|'introduction'|'mc-paraphrase'|'author-response'; text:string; lang:'ja'|'en'; excerptId?:string; source?:'supplied-mc-summary'|'author-response'};
 export type Layout = 'prologue'|'chapter'|'reading-motion'|'reading-shell'|'reading-roots'|'reading-thunder'|'reading-companions'|'response-motion'|'response-shell'|'response-roots'|'response-thunder'|'response-companions'|'epilogue'|'gallery'|'cover'|'back';
 export type Chapter = {number:number; name:string; label:string; opening:number[]; response:number[]; cue:string; motif:string; bg:string; ink:string; accent:string; prose:string};
 export const songTitles: string[] = ["秒針を噛む", "上辺の私自身なんだよ", "奥底に眠るルーツ", "低血ボルト", "蟹しゃぶふぁんく", "よもすがら", "ろんりねす", "残機", "あいつら全員同窓会", "お勉強しといてよ", "勘冴えて悔しいわ", "脳裏上のクラッカー", "MILABO", "嘘じゃない", "綺羅キラー"];
@@ -409,41 +409,48 @@ export const originalPages: Page[] = [
     "lang": "ja"
   }
 ];
-// These original reflections respond to the supplied Chinese MC transcript.
+export const introductionBlocks:TextBlock[] = [
+ {role:'introduction',lang:'en',text:'CARAPACE follows a shell through protection, descent, inner change, and companionship. It begins with the music and a spoken reflection by ACAね of ZUTOMAYO.'},
+ {role:'mc-paraphrase',lang:'en',text:'My reading of that MC centres on movement without progress, a boundary that permits meeting, thoughts settling below the surface, and staying in the night to listen.',source:'supplied-mc-summary'},
+ {role:'author-response',lang:'en',text:'The shell is my response to those ideas: one shelter carrying its marks onward, making room for other lives. Here is space to pause and feel what remains, without needing to arrive anywhere.',source:'author-response'},
+];
+
+// These original reflections respond to the MC themes preserved in AGENTS.md.
+// The repository contains a theme summary, not a verbatim MC transcript.
 // They are neither quotations nor claims about the author's biography.
 export const chapters: Chapter[] = [
- {number:1,name:'秒針を噛む',label:'ENDLESS MOTION',opening:[1],response:[2],cue:'I keep moving.\nI have barely moved.',motif:'STILL / MOVING',bg:'#cef064',ink:'#282039',accent:'#8662ba',prose:`I keep moving because stopping asks something of me that movement does not. There is always another message, another surface to slide past, another small demand arriving before the last one has settled. My hands go forward. The rest of me stays where it was.
+ {number:1,name:'秒針を噛む',label:'ENDLESS MOTION',opening:[1],response:[2],cue:'I keep moving.\nI have barely moved.',motif:'STILL / MOVING',bg:'#cef064',ink:'#282039',accent:'#8662ba',prose:`Why does answering everything leave me in the same place? A message arrives before the last one has settled. My hands move, yet the shell carries the same unfinished thought. Motion can become a way of keeping that thought from asking anything of me.
 
-Inside my shell, I used to have room for a thought to finish. Now even that quiet fills with signals. I do not need to run faster to answer them. I need a little space in which nothing asks for an answer.
+I begin to notice what collects along the rim: words accepted too quickly, feelings put aside to make room for another signal. The marks remain when the screen goes quiet. Stopping does not erase them; it lets me see what I have been carrying.
 
-Perhaps I can remain here long enough to notice the difference between passing time and going somewhere. A still page gives me somewhere to begin.`},
- {number:2,name:'上辺の私自身なんだよ',label:'THE CARAPACE',opening:[3,0],response:[4],cue:'A boundary can\nhold us close.',motif:'SOFT / BOUNDARY',bg:'#252b29',ink:'#eac37d',accent:'#d8b26e',prose:`I need a shell, even when I want to meet you honestly. Without a little distance, every word arrives with its full weight. A feeling offered openly can still burn; closeness can leave me with less of myself to give.
+I need somewhere a thought can finish without immediately becoming an answer. Perhaps a boundary can hold that space. Before I can turn toward anyone else, I want to hear what is still moving here.`},
+ {number:2,name:'上辺の私自身なんだよ',label:'THE CARAPACE',opening:[3,0],response:[4],cue:'A boundary can\nhold us close.',motif:'SOFT / BOUNDARY',bg:'#252b29',ink:'#eac37d',accent:'#d8b26e',prose:`How much of myself can I uncover and still remain here? The shell I carried through all those signals has acquired small marks. I used to read its edge as a refusal. Now I wonder whether it gives a meeting somewhere gentle to begin.
 
-The boundary I carry is not always hard. It can soften, bend, lose its neat outline, like chocolate held too long in a warm hand. It still gives our meeting a shape. I can listen from within it, and let an opening grow slowly.
+A boundary can soften without disappearing. I can listen through an opening rather than offer everything at once. What I leave covered does not make the feeling false; it gives that feeling time to find a shape I can share.
 
-I do not have to break this shelter to prove that I care. I can keep something safe inside and still turn toward you. There is tenderness in choosing how much to uncover.`},
- {number:3,name:'奥底に眠るルーツ',label:'INWARD DESCENT',opening:[5],response:[6],cue:'Below the surface,\na thought takes root.',motif:'DOWN / WITHIN',bg:'#88aaca',ink:'#173f37',accent:'#c7afe6',prose:`I let myself sink a little. Above me, movement keeps its familiar pace. Here, a thought can settle without being overtaken by the next one. What looked like going nowhere begins to feel like reaching further into something I could not hear at the surface.
+Inside this shelter, a thought no longer has to defend itself against every arrival. It can settle. I do not need to break the shell to reach you, but I may need to descend within it before I know what I am offering.`},
+ {number:3,name:'奥底に眠るルーツ',label:'INWARD DESCENT',opening:[5],response:[6],cue:'Below the surface,\na thought takes root.',motif:'DOWN / WITHIN',bg:'#88aaca',ink:'#173f37',accent:'#c7afe6',prose:`If I sink below the surface, have I fallen behind? I take the same marked shell with me. Its edge no longer measures my distance from everyone else. Here, it holds a little silence around the thoughts that could not finish above.
 
-I imagine the soil holding a small, quiet life. Nothing has to announce its growth. Roots travel down and outward while the ground appears unchanged. I can spend time this way too, without making my stillness into another task to complete.
+What settles is not simply what has been lost. An old impression meets a new feeling; a small root follows the fork in the rim. Nothing announces the change. The surface can look still while something beneath it finds another direction.
 
-There may be room to breathe in the depth I feared. I stay with that possibility. I do not know where it leads, but I can feel the space around my thoughts widening.`},
- {number:4,name:'低血ボルト',label:'INNER THUNDER',opening:[7],response:[8],cue:'Something in me\nis still sounding.',motif:'INNER / CURRENT',bg:'#252033',ink:'#ceef77',accent:'#bb97e2',prose:`I think of a shell slowly becoming part of the ground. One day, what held a life may remain only as a trace. Knowing this does not make the present empty. It makes the small force inside it feel worth listening to.
+I stay without turning the depth into a test. Growth may be uneven, and I cannot promise where it leads. But if life can continue unseen here, perhaps quietness tells me less about its strength than I thought.`},
+ {number:4,name:'低血ボルト',label:'INNER THUNDER',opening:[7],response:[8],cue:'Something in me\nis still sounding.',motif:'INNER / CURRENT',bg:'#252033',ink:'#ceef77',accent:'#bb97e2',prose:`What remains alive when nothing on the outside seems to move? The shell keeps its familiar outline. Roots and old impressions lie within it, almost invisible. For a moment, an inner current catches their edges, and I see a world that was already there.
 
-I want a thunder that begins here, within me. It need not be loud enough for everyone to hear. A current can keep moving under a quiet surface, giving me a little more strength without asking the world to supply it all.
+The light passes. It has not made me stronger or solved what I could not name. It has only shown that silence was never the whole story. Something continues beneath the surface without needing an audience, a verdict, or a brighter version of myself.
 
-Some days I cannot make a clear shape of myself. I can still tend this uneven energy. I do not need to become a different person before something in me is allowed to sound.`},
- {number:5,name:'ろんりねす',label:'QUIET COMPANIONSHIP',opening:[9],response:[10,11],cue:'I can stay here\nand listen.',motif:'ALONE / TOGETHER',bg:'#e9e2d0',ink:'#426589',accent:'#b49569',prose:`Sometimes I wish the night would stay. A new beginning may be possible, but I am not always ready to step into it. In this darkness, I can stop arranging myself for what comes next. I can breathe without pretending that the day has become easier.
+One day the shell may be only a trace. For now, I can listen to this uneven life without demanding that it become a declaration. A faint movement inside may help me recognise another faint movement nearby.`},
+ {number:5,name:'ろんりねす',label:'QUIET COMPANIONSHIP',opening:[9],response:[10,11],cue:'I can stay here\nand listen.',motif:'ALONE / TOGETHER',bg:'#e9e2d0',ink:'#426589',accent:'#b49569',prose:`I notice a leaf impression beside the familiar fork in the shell. A small spiral rests along the rim. These marks are not all mine. Other lives have touched this shelter without asking me to understand them completely.
 
-If you are here too, I do not need to pull you toward the morning. I can leave space beside me. Rain, wind, and thunder can pass above us while we speak a little, or say nothing for a while.
+A faint mark answers another across the space between us. I cannot tell whether its maker is nearby. I can leave room for that uncertainty, as I leave room for your silence.
 
-I want to listen without turning your words into a problem to solve. Even here, we can share a moment. The depth does not have to empty before there is room for companionship.`}
+The night does not have to end for us to meet. I can stay beside what you leave here and listen, carrying my own marks without making them the measure of yours.`}
 ];
 chapters.forEach((ch,i)=>Object.assign(ch,chapterVisuals[i].separator));
 
 // The source edition stays intact for content comparisons and recoverability.
 export const themedOriginalPages:Page[]=originalPages.map(p=>{
  // Scoped editorial revision: the prologue and chapter II response only.
- if([1,2].includes(p.id))return {...p,bg:'#f0ece3',ink:'#242522',accent:'#242522'};
+ if([1,2].includes(p.id))return {...p,bg:'#f0ece3',ink:'#242522',accent:'#242522',...(p.id===2?{blocks:introductionBlocks,text:introductionBlocks.map(b=>b.text).join('\n\n')}:{})};
  if([9,10].includes(p.id))return {...p,bg:'#f0eedf',ink:'#233c5a',accent:'#3d65a1'};
  if([19,20].includes(p.id))return {...p,bg:'#fffdf9',ink:'#2465ad',accent:'#2465ad'};
  if(p.kind==='gallery')return {...p,bg:'#eee9de',ink:'#292b29',accent:'#45443e'};
@@ -469,9 +476,12 @@ for(const ch of chapters){
  for(const p of collected.slice(-2))Object.assign(p,{chapterNumber:ch.number,chapterOpening:true});
  const mode=['motion','shell','roots','thunder','companions'][ch.number-1];
  const {bg,ink,accent}=chapterVisuals[ch.number-1].reading;
- const blocks=ch.number===4?[...paired(ch.opening),passage(8,'en')]:paired(ch.number===5?[9,10,11]:ch.opening);
+ // Keep unique translations; replace reading-page duplicates with a new question.
+ const paragraphs=ch.prose.split('\n\n');
+ const original=(text:string):TextBlock=>({role:'original',lang:'en',text,source:'author-response'});
+ const blocks=ch.number===5?paired([10,11]):[original(paragraphs[0]),...(ch.number===2?[passage(3,'en')]:[])];
  collected.push(inserted(collected.length+1,`chapter-${ch.number}-passage`,ch,`reading-${mode}` as Layout,blocks,bg,ink));
- collected.push(inserted(collected.length+1,`chapter-${ch.number}-reflection`,ch,`reading-${mode}` as Layout,[{role:'original',lang:'en',text:ch.prose}],bg,ink));
+ collected.push(inserted(collected.length+1,`chapter-${ch.number}-reflection`,ch,`reading-${mode}` as Layout,[original(ch.number===5?ch.prose:paragraphs.slice(1).join('\n\n'))],bg,ink));
  collected[collected.length-2].accent=accent;collected[collected.length-1].accent=accent;
  collected[collected.length-2].cue=ch.cue;
  if(ch.number===5){const p=collected[collected.length-2];p.blocks!.push(passage(12,'en'),passage(13,'ja'));p.text=p.blocks!.map(b=>b.text).join('\n\n');}

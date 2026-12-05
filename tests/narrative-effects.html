@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>CARAPACE narrative effects review</title>
+<style>body{margin:24px;background:#101713;color:#eee6d5;font:14px system-ui}h1{font-size:18px}.pair{display:flex;width:100%;max-width:1120px;margin:12px 0 30px}.pair canvas{width:50%;height:auto}.status{white-space:pre-wrap}</style>
+<h1>CARAPACE / NAME AND INNER GLIMPSE</h1><pre class="status" id="report">Loading</pre><main id="sheets"></main>
+<script type="module">
+import {pages} from '/src/content.ts';import {paint,loadAssets,W,H} from '/src/painter.ts';import {overPrologueName} from '/src/nameMorph.ts';
+const assets=await loadAssets(),sheets=document.querySelector('#sheets'),frames=[],failures=[];
+function plate(page,state){const c=document.createElement('canvas');c.width=W;c.height=H;const regions=paint(page,c,assets,state);return {c,regions};}
+for(const p of [0,1]){const group=document.createElement('section'),label=document.createElement('p');label.textContent=p?'Complete Japanese name':'English name';group.append(label);const pair=document.createElement('div');pair.className='pair';for(const page of pages.slice(0,2)){const {c}=plate(page,{time:20,approach:0,reduced:true,nameMorph:p});pair.append(c);}group.append(pair);sheets.append(group);}
+let left=900,right=-1,top=1240,bottom=-1;for(let x=0;x<900;x+=2)for(let y=0;y<1240;y+=2)if(overPrologueName(x/900,1-y/1240)){left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}
+if(left<40||right>865||top<300||bottom>1125)failures.push('Name morph exceeds its paper region');
+for(const [label,time,reduced] of [['Quiet',.2,false],['Reveal',.7,false],['Brief interior',1.1,false],['Settled print',2.6,false],['Reduced motion',0,true]]){
+ const section=document.createElement('section'),title=document.createElement('p');title.textContent=label;section.append(title);const pair=document.createElement('div');pair.className='pair';const frame=[];
+ for(const page of pages.slice(24,26)){const result=plate(page,{time,approach:0,reduced});pair.append(result.c);frame.push(result);}frames.push(frame);section.append(pair);sheets.append(section);
+}
+let readingChanges=0,artChanges=0;
+for(let f=1;f<frames.length;f++)for(let page=0;page<2;page++){
+ const a=frames[0][page],b=frames[f][page];
+ for(const r of a.regions){const x=Math.floor(r.x),y=Math.floor(r.y),w=Math.ceil(r.width),h=Math.ceil(r.bottom-r.y);const before=a.c.getContext('2d').getImageData(x,y,w,h).data,after=b.c.getContext('2d').getImageData(x,y,w,h).data;for(let i=0;i<before.length;i++)if(before[i]!==after[i])readingChanges++;}
+ if(page===0){const before=a.c.getContext('2d').getImageData(60,90,760,480).data,after=b.c.getContext('2d').getImageData(60,90,760,480).data;for(let i=0;i<before.length;i++)if(before[i]!==after[i])artChanges++;}
+}
+if(readingChanges)failures.push('Reading ink changes during the glimpse');if(!artChanges)failures.push('No interior reveal');
+const report={failures,readingChanges,artChanges,nameBounds:{left,right,top,bottom},states:frames.length};document.querySelector('#report').textContent=JSON.stringify(report,null,2);
+</script></html>

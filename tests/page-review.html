@@ -4,8 +4,8 @@
 <script type="module">
 import {pages,allPages,originalPages} from '/src/content.ts';
 import {paint,loadAssets,W,H} from '/src/painter.ts';
-import {paint as baselinePaint} from '/qa/v1-reference/painter.ts';
-import {pages as baselinePages} from '/qa/v1-reference/content.ts';
+import {paint as baselinePaint} from '/qa/narrative-reference/src/painter.ts';
+import {allPages as baselinePages} from '/qa/narrative-reference/src/content.ts';
 const initialInk=new URLSearchParams(location.search).get('ink')==='initial';
 const printState={time:initialInk?0:20,approach:1,reduced:!initialInk};
 const assets=await loadAssets(),failures=[],regions=[],sheet=document.querySelector('#sheets');
@@ -21,16 +21,23 @@ for(let i=0;i<pages.length;i+=2){
 const covers=document.createElement('article');covers.className='spread';
 for(const p of [allPages[0],allPages.at(-1)]){const c=document.createElement('canvas');c.width=W;c.height=H;try{paint(p,c,assets,{time:0,approach:0,reduced:false});}catch(e){failures.push(String(e));}covers.append(c);}
 const coverLabel=document.createElement('div');coverLabel.className='caption';coverLabel.textContent='Cover / back cover';covers.append(coverLabel);sheet.append(covers);
-const differences=[];
-for(const p of pages.filter(p=>p.originalId&&p.originalId>22&&p.originalId<25)){
+const differences=[],rounding=[];
+const unchanged=[0,1,7,8,13,14,19,20,33,34,35,36,37];
+for(const p of allPages.filter(p=>unchanged.includes(p.id))){
  const actual=document.createElement('canvas'),before=document.createElement('canvas');actual.width=before.width=W;actual.height=before.height=H;
- const state={time:20,approach:1,reduced:true};paint(p,actual,assets,state);baselinePaint(baselinePages[p.originalId-1],before,assets,state);
- const a=actual.getContext('2d').getImageData(0,0,W,H-65).data,b=before.getContext('2d').getImageData(0,0,W,H-65).data;
- let changed=0;for(let i=0;i<a.length;i+=4){const x=(i/4)%W,y=Math.floor(i/4/W);if(p.originalId===23&&x>=105&&x<=765&&y>=535&&y<=715)continue;if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]||a[i+3]!==b[i+3])changed++;}
- if(changed)differences.push({originalId:p.originalId,currentId:p.id,changed});
+ const state={time:20,approach:1,reduced:true};paint(p,actual,assets,state);baselinePaint(baselinePages.find(b=>b.id===p.id),before,assets,state);
+ const a=actual.getContext('2d').getImageData(0,0,W,H).data,b=before.getContext('2d').getImageData(0,0,W,H).data;
+ let changed=0,roundingPixels=0;const samples=[];
+ for(let i=0;i<a.length;i+=4){
+  const delta=Math.max(...[0,1,2,3].map(k=>Math.abs(a[i+k]-b[i+k])));
+  if(delta>1){changed++;if(samples.length<10)samples.push({x:(i/4)%W,y:Math.floor(i/4/W),before:[...b.slice(i,i+4)],after:[...a.slice(i,i+4)]});}
+  else if(delta)roundingPixels++;
+ }
+ if(changed)differences.push({currentId:p.id,changed,samples});
+ if(roundingPixels)rounding.push({currentId:p.id,pixels:roundingPixels,maxChannelDelta:1});
 }
-const invalid=regions.filter(r=>r.x<0||r.x+r.width>W||r.y<0||r.bottom>H-78||(pages[r.page-1].layout&&r.size<34));
-const report=document.createElement('pre');report.id='print-report';report.textContent=JSON.stringify({pages:pages.length,failures,invalid,originalsCompared:2,differences,regions},null,2);report.hidden=true;document.body.append(report);
+const invalid=regions.filter(r=>r.x<0||r.x+r.width>W||r.y<0||r.bottom>H-78||(pages[r.page-1].layout&&r.size<36));
+const report=document.createElement('pre');report.id='print-report';report.textContent=JSON.stringify({pages:pages.length,failures,invalid,originalsCompared:unchanged.length,differences,rounding,regions},null,2);report.hidden=true;document.body.append(report);
 document.querySelector('#status').textContent=`${pages.length} pages · ${failures.length} paint errors · ${invalid.length} invalid reading regions · ${differences.length} unexpected changes outside chapters`;
 let current=0;const groups=[...sheet.children];function focus(){document.body.classList.add('focus');groups.forEach((g,i)=>g.classList.toggle('selected',i===current));document.querySelector('#status').textContent=`Spread ${current+1} / ${groups.length} · ${failures.length} paint errors`;}
 document.querySelector('#next').onclick=()=>{current=Math.min(groups.length-1,current+1);focus();};document.querySelector('#previous').onclick=()=>{current=Math.max(0,current-1);focus();};document.querySelector('#overview').onclick=()=>document.body.classList.remove('focus');

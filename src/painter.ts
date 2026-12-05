@@ -1,18 +1,20 @@
 import * as THREE from 'three';
 import {themedOriginalPages as originalPages,chapters,closingSongTitles,type Page} from './content';
-import {chapterAssetNames,chapterVisuals} from './chapterVisuals';
+import {chapterAssetNames,chapterVisuals,shellPrintAssets} from './chapterVisuals';
 import {paintEditorial,type EditorialPage} from './editorialPainter';
 import {reservePaper,type InkSpace} from './printSpace';
 import {paintCover} from './coverPainter';
+import {thunderExposure} from './thunderExposure';
 import {paintPrologueIntroduction} from './nameMorph';
+import {assetUrl} from './assetUrl';
 export const W=900,H=1240;
 export type PaintState={time:number; approach:number; reduced:boolean; nameMorph?:number};
 type Assets=Record<string,HTMLImageElement>;
 export async function loadAssets(){
  const assets:Assets={};
- await Promise.all(['shell','roots','fossils','motion','abyss','garden','seabed','companion-halftone','gusare-jacket','cover-forest-front','cover-forest-back',...chapterAssetNames].map(async name=>{const img=new Image();img.src=`/assets/${name}.${name==='gusare-jacket'?'jpg':'png'}`;await img.decode();assets[name]=img;}));
+ await Promise.all(['shell','roots','fossils','motion','abyss','garden','seabed','companion-halftone','gusare-jacket','cover-forest-front','cover-forest-back',...chapterAssetNames,...shellPrintAssets].map(async name=>{const img=new Image();img.src=assetUrl(`${name}.${name==='gusare-jacket'?'jpg':'png'}`);await img.decode();assets[name]=img;}));
  const definitions=[['Bodoni','bodoni.ttf'],['Cormorant','cormorant.ttf'],['Paper','paper.woff2'],['Noto Serif JP','noto-jp.ttf'],['Kaisei','kaisei.ttf'],['Shippori','shippori.ttf'],['Zen Old','zen-old.ttf'],['Noto Sans JP','noto-sans-jp.ttf']];
- await Promise.all(definitions.map(async ([name,file])=>{const f=new FontFace(name,`url('/assets/${file}')`);await f.load();document.fonts.add(f);}));
+ await Promise.all(definitions.map(async ([name,file])=>{const f=new FontFace(name,`url('${assetUrl(file)}')`);await f.load();document.fonts.add(f);}));
  await document.fonts.ready;return assets;
 }
 let outline='#183b35';
@@ -37,11 +39,11 @@ function paragraph(c:CanvasRenderingContext2D,t:string,x:number,y:number,width:n
 function vertical(c:CanvasRenderingContext2D,t:string,x:number,y:number,size:number,font=JP,color?:string){c.save();if(color)c.fillStyle=color;c.font=`${size}px ${font}`;for(const ch of t){if('ー―（）「」『』'.includes(ch)){c.save();c.translate(x+size*.5,y+size*.5);c.rotate(Math.PI/2);c.fillText(ch,-size*.5,-size*.5);c.restore();}else if('、。'.includes(ch)){c.fillText(ch,x+size*.5,y-size*.25);}else c.fillText(ch,x,y);y+=size*1.06;}c.restore();}
 let readingSpace:InkSpace[]=[];
 const rasterPrints=new Map<string,HTMLCanvasElement>();
-function raster(c:CanvasRenderingContext2D,key:string,draw:(t:CanvasRenderingContext2D)=>void){
+function raster(c:CanvasRenderingContext2D,key:string,draw:(t:CanvasRenderingContext2D)=>void,withdraw=true){
  if(!readingSpace.length){draw(c);return;}
- key+=JSON.stringify(readingSpace);let plate=rasterPrints.get(key);
+ key+=JSON.stringify(readingSpace)+withdraw;let plate=rasterPrints.get(key);
  if(!plate){plate=document.createElement('canvas');plate.width=W*2;plate.height=H;
-  const t=plate.getContext('2d')!;draw(t);reservePaper(t,readingSpace);rasterPrints.set(key,plate);
+  const t=plate.getContext('2d')!;draw(t);if(withdraw)reservePaper(t,readingSpace);rasterPrints.set(key,plate);
  }
  c.drawImage(plate,0,0);
 }
@@ -56,7 +58,54 @@ function inkImage(c:CanvasRenderingContext2D,assets:Assets,name:string,x:number,
  for(let i=0;i<pixels.data.length;i+=4){const light=(pixels.data[i]*.299+pixels.data[i+1]*.587+pixels.data[i+2]*.114)/255;pixels.data[i+3]*=Math.pow(1-light,1.2);pixels.data[i]=rgb[0];pixels.data[i+1]=rgb[1];pixels.data[i+2]=rgb[2];}pc.putImageData(pixels,0,0);separations.set(key,plate);}
  raster(c,[key,x,y,w,h,alpha].join('|'),t=>{t.save();t.globalAlpha=alpha;t.drawImage(plate!,x,y,w,h);t.restore();});
 }
+// Separate generated raster fragments into sharp spot ink. Low-alpha atmospheric
+// pixels are not print ink; this keeps the book's hand-pulled material, not a glow.
+const fragmentPlates=new Map<string,HTMLCanvasElement>();
+function fragment(c:CanvasRenderingContext2D,assets:Assets,name:string,x:number,y:number,w:number,h:number,color:string,alpha=1){
+ const key=name+color;let plate=fragmentPlates.get(key);const source=assets[name];if(!source)return;
+ if(!plate){
+  plate=document.createElement('canvas');plate.width=source.width;plate.height=source.height;
+  const pc=plate.getContext('2d')!;pc.drawImage(source,0,0);
+  const pixels=pc.getImageData(0,0,plate.width,plate.height),rgb=color.slice(1).match(/../g)!.map(v=>parseInt(v,16));
+  for(let i=0;i<pixels.data.length;i+=4){
+   const a=pixels.data[i+3]/255;
+   pixels.data[i+3]=255*Math.min(1,Math.max(0,(a-.68)/.20));
+   pixels.data[i]=rgb[0];pixels.data[i+1]=rgb[1];pixels.data[i+2]=rgb[2];
+  }
+  pc.putImageData(pixels,0,0);fragmentPlates.set(key,plate);
+ }
+ c.save();c.globalAlpha*=alpha;
+ raster(c,['fragment',key,x,y,w,h].join('|'),t=>t.drawImage(plate!,x,y,w,h));
+ c.restore();
+}
 type Passage={text:string;x:number;y:number;width:number;size:number;font:string;ink:string;leading:number;height:number};
+// Opening-only plates retain their spot colors. Reject atmospheric alpha as in
+// the existing shell fragments, then reserve native paper for complete copy.
+function openingPrint(c:CanvasRenderingContext2D,assets:Assets,name:string,x:number,y:number,w:number,h:number,withdraw=true){
+ const key='opening:'+name;let plate=fragmentPlates.get(key);const source=assets[name];if(!source)return;
+ if(!plate){
+  plate=document.createElement('canvas');plate.width=source.width;plate.height=source.height;
+  const pc=plate.getContext('2d')!;pc.drawImage(source,0,0);const pixels=pc.getImageData(0,0,plate.width,plate.height);
+  for(let i=3;i<pixels.data.length;i+=4)pixels.data[i]=255*Math.min(1,Math.max(0,(pixels.data[i]/255-.68)/.20));
+  pc.putImageData(pixels,0,0);fragmentPlates.set(key,plate);
+ }
+ raster(c,[key,x,y,w,h,withdraw].join('|'),t=>{
+  t.drawImage(plate!,x,y,w,h);
+  if(!withdraw)return;
+  // Extend the existing broad screened withdrawal to an ink-free core without
+  // a rectangular cut edge. Complete text is painted afterwards on native paper.
+  const mask=document.createElement('canvas');mask.width=W*2;mask.height=H;
+  const m=mask.getContext('2d')!;m.fillRect(0,0,mask.width,mask.height);
+  m.save();m.globalCompositeOperation='destination-out';m.filter='blur(36px)';
+  for(const s of readingSpace){m.beginPath();m.roundRect(s.x-48,s.y-40,s.width+96,s.height+80,50);m.fill();}m.restore();
+  const pixels=m.getImageData(0,0,mask.width,mask.height);
+  for(let i=3;i<pixels.data.length;i+=4){
+   const a=Math.max(0,(pixels.data[i]/255-.3)/.7);
+   pixels.data[i]=255*a*a*(3-2*a);
+  }
+  m.putImageData(pixels,0,0);t.save();t.globalCompositeOperation='destination-in';t.drawImage(mask,0,0);t.restore();
+ },false);
+}
 // Resolve the text before composing any artwork. Keep the requested type size:
 // a long passage moves upward into its own paper space instead of shrinking.
 function passages(c:CanvasRenderingContext2D,spread:number,left:Page,right:Page,page:Page):Passage[]{
@@ -170,10 +219,11 @@ export function paint(page:Page,canvas:HTMLCanvasElement,assets:Assets,state:Pai
  const offset=page.id%2?0:W;
  c.save();c.translate(-offset,0);c.fillStyle=page.ink;
  const body=passages(c,spread,left,right,page);
+ const extraRegions:ReturnType<typeof paintEditorial>=[];
  const artBottom=(side:number)=>Math.min(1120,...body.filter(p=>Math.floor(p.x/W)===side&&p.y>300).map(p=>p.y-64));
  // Preserve the v2.1 spread scale; retire only nearby decorative raster ink.
- readingSpace=[1,3,5,7].includes(spread)?body.map(p=>({x:p.x,y:p.y,width:p.width,height:p.height})):[];
- if(page.chapterOpening&&spread!==9)readingSpace.push({x:55,y:30,width:775,height:175});
+ readingSpace=[1,3,5,7,10].includes(spread)?body.map(p=>({x:p.x,y:p.y,width:p.width,height:p.height})):[];
+ if(page.chapterOpening&&![3,5,7,9].includes(spread))readingSpace.push({x:55,y:30,width:775,height:175});
  switch(spread){
  case 0:
   inkImage(c,assets,'shell',70,730,620,620*2/3,page.ink);
@@ -183,14 +233,17 @@ export function paint(page:Page,canvas:HTMLCanvasElement,assets:Assets,state:Pai
   text(c,'CARAPACE',990,85,100,EN);
   text(c,'A boundary. A beginning.',1030,250,40,BODY);
   {
-   const [introduction,invitation,closing]=right.text.split('\n\n');
-   paintPrologueIntroduction(c,introduction,state.nameMorph??0);
-   paragraph(c,invitation,1020,735,650,40,BODY,1.45);
-   paragraph(c,closing,1080,1005,610,40,BODY,1.45);
+   let y=320;
+   for(const b of right.blocks??[]){
+    const start=y;y=paintPrologueIntroduction(c,b.text,state.nameMorph??0,y,970,780);
+    if(offset===W)extraRegions.push({page:page.id,role:b.role,size:40,x:70,y:start,width:780,bottom:y});
+    y+=25;
+   }
   }
   text(c,'01 / INNER WORLDS',990,1140,18,MONO);break;
  case 1:
   image(c,assets,chapterVisuals[0].separatorAsset,0,0,1800,1240,.78);
+  fragment(c,assets,'shell-orbit',-120,260,1740,900,accent,.42);
   dense(c,'23:59:57\n23:59:58\n23:59:59',20,310,1760,850,accent,MONO);
   text(c,'秒',-50,310,330,SHIP);text(c,'針',360,440,430,SHIP);
   text(c,'を噛む',65,935,172,KAI);
@@ -204,7 +257,7 @@ export function paint(page:Page,canvas:HTMLCanvasElement,assets:Assets,state:Pai
   text(c,'HIDE',980,30,242,EN);text(c,'FORGET',780,240,245,EN);
   break;}
  case 3:
-  inkImage(c,assets,chapterVisuals[1].asset,-80,-20,1960,1300,accent,.85);
+  openingPrint(c,assets,chapterVisuals[1].openingAsset!,-80,-20,1960,1300);
   text(c,'上辺の',-30,205,220,KAI,accent);text(c,'私自身',35,450,235,SHIP,accent);
   text(c,'なんだよ',-10,810,185,ZEN,accent);
   text(c,'A HARD',965,100,190,EN,accent);text(c,'SHELL',905,380,290,EN,accent);
@@ -215,7 +268,7 @@ export function paint(page:Page,canvas:HTMLCanvasElement,assets:Assets,state:Pai
   companionType(c,page,left,right);break;
 
  case 5:
-  image(c,assets,chapterVisuals[2].asset,-80,-80,1950,1450,.85);
+  openingPrint(c,assets,chapterVisuals[2].openingAsset!,-80,-95,1950,1300,false);
   text(c,'奥底',-35,205,280,SHIP);text(c,'に眠る',110,510,190,ZEN,accent);
   text(c,'ルーツ',-35,800,210,KAI);
   text(c,'ROOTS',890,225,240,EN);text(c,'I LIVED',1070,740,155,EN,accent);break;
@@ -225,7 +278,7 @@ export function paint(page:Page,canvas:HTMLCanvasElement,assets:Assets,state:Pai
   text(c,'染み',80,410,230,SHIP);text(c,'込みたい',-45,Math.min(700,artBottom(0)-220),172,KAI);
   break;}
  case 7:
-  image(c,assets,chapterVisuals[3].openingAsset!,0,0,1800,1240,.34);
+  openingPrint(c,assets,chapterVisuals[3].openingAsset!,170,-120,1800,1240,false);
   pixelRim(c,'血',390,380,450,KAI,chapterVisuals[3].pixelInk!);
   pixelRim(c,'SELF',925,635,237,EN,chapterVisuals[3].pixelInk!);
   text(c,'低',-40,170,425,SHIP);text(c,'血',390,380,450,KAI,accent);
@@ -234,8 +287,9 @@ export function paint(page:Page,canvas:HTMLCanvasElement,assets:Assets,state:Pai
   text(c,'SELF',925,635,237,EN);break;
 
  case 8:{
-  const a=state.reduced?.85:Math.min(.85,.25+state.time/8);
-  c.save();c.beginPath();c.rect(55,75,790,Math.min(artBottom(0),artBottom(1))-110);c.clip();image(c,assets,chapterVisuals[3].asset,-350,-60,1510,1180,a);c.restore();
+  const a=thunderExposure(state.time,state.reduced);
+  c.save();c.beginPath();c.rect(55,75,790,Math.min(artBottom(0),artBottom(1))-110);c.clip();image(c,assets,chapterVisuals[3].asset,-350,-60,1510,1180,a);
+  fragment(c,assets,'shell-current',65,100,770,510,left.ink,a);c.restore();
   c.strokeStyle=accent;c.lineWidth=3;c.strokeRect(55,75,790,Math.min(artBottom(0),artBottom(1))-110);
   for(const x of [44,834])for(const y of [64,Math.min(artBottom(0),artBottom(1))-46]){c.fillStyle=left.bg;c.fillRect(x,y,22,22);c.strokeRect(x,y,22,22);}
   const glyphs=[...'簡単に僕らを表せないように'];
@@ -254,7 +308,8 @@ export function paint(page:Page,canvas:HTMLCanvasElement,assets:Assets,state:Pai
   // A single hinge crop joins the quiet-companionship introduction to the jacket.
   c.save();c.beginPath();c.rect(530,80,68,68);c.clip();
   const hinge=assets[chapterVisuals[4].separatorAsset];
-  c.globalAlpha=.8;c.drawImage(hinge,hinge.width*.50,hinge.height*.15,hinge.width*.25,hinge.height*.25,530,80,68,68);c.restore();
+  c.globalAlpha=.8;c.drawImage(hinge,hinge.width*.50,hinge.height*.15,hinge.width*.25,hinge.height*.25,530,80,68,68);
+  fragment(c,assets,'shell-contact',530,80,68,68,left.ink,.9);c.restore();
   // Thin, unoutlined Mincho / book serif instead of the former bold display faces.
   const print=(s:string,x:number,y:number,size:number,font:string,color:string)=>{
    c.save();c.fillStyle=color;c.font=`400 ${size}px ${font}`;c.fillText(s,x,y);c.restore();
@@ -276,7 +331,7 @@ export function paint(page:Page,canvas:HTMLCanvasElement,assets:Assets,state:Pai
   vertical(c,'ろんりねす',750,405,38,JP,'#fffdf9');
   break;}
  case 10:
-  image(c,assets,chapterVisuals[4].backgroundAsset!,-80,-100,1980,1460,.08);
+  fragment(c,assets,'fossil-response',0,300,1800,820,accent,.72);
   text(c,'分かち合える',75,100,85,SHIP,left.ink);
   vertical(c,'哀愁濃度',590,350,114,ZEN);text(c,'こんなに',35,890,136,KAI,left.ink);
   text(c,'SOMEDAY',975,145,137,EN,right.ink);text(c,'AGAIN',1010,815,185,EN,accent);break;
@@ -301,6 +356,6 @@ export function paint(page:Page,canvas:HTMLCanvasElement,assets:Assets,state:Pai
  }
  printPassages(c,body);
  c.restore();if(page.kind!=='gallery')pageNumber(c,page);
- return body.filter(p=>Math.floor(p.x/W)===offset/W).map(p=>({page:page.id,role:spread===9||spread===11?'translation' as const:page.lang==='ja'?'excerpt' as const:'translation' as const,size:p.size,x:p.x-offset,y:p.y,width:p.width,bottom:p.y+p.height}));
+ return [...extraRegions,...body.filter(p=>Math.floor(p.x/W)===offset/W).map(p=>({page:page.id,role:spread===9||spread===11?'translation' as const:page.lang==='ja'?'excerpt' as const:'translation' as const,size:p.size,x:p.x-offset,y:p.y,width:p.width,bottom:p.y+p.height}))];
 }
 export function pageTexture(page:Page,assets:Assets){const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;paint(page,canvas,assets,{time:0,approach:0,reduced:false});const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8;return {canvas,texture};}

@@ -1,245 +1,737 @@
-[
-  {
-    "id": 0,
-    "chapter": "AN ATLAS OF INNER WORLDS",
-    "title": "CARA\nPACE",
-    "text": "An Interactive Art Book",
-    "kind": "cover",
-    "bg": "#183B35",
-    "ink": "#B9A2CF",
-    "asset": "shell"
-  },
-  {
-    "chapter": "PROLOGUE",
-    "text": "Sometimes,\nI need a shell\nto keep feeling the world.",
-    "kind": "quiet",
-    "bg": "#E8E9D8",
-    "ink": "#183B35",
-    "asset": "shell",
-    "id": 1
-  },
-  {
-    "chapter": "PROLOGUE",
-    "title": "ABOUT CARAPACE",
-    "text": "CARAPACE is an interactive art book about self-protection, solitude, stillness, and companionship, inspired by ZUTOMAYO.\n\nTurn the pages. Look closely. Stay awhile. Enter the inner world held by the shell.\n\nThere is no destination you must reach.",
-    "kind": "intro",
-    "bg": "#E8E9D8",
-    "ink": "#183B35",
-    "id": 2
-  },
-  {
-    "chapter": "I · ENDLESS MOTION",
-    "title": "秒針を\n噛む",
-    "text": "",
-    "kind": "chapter",
-    "bg": "#B1C5AC",
-    "ink": "#183B35",
-    "id": 3
-  },
-  {
-    "chapter": "I · ENDLESS MOTION",
-    "title": "NOW\nHERE",
-    "text": "Turning pages\nis not always moving forward.",
-    "kind": "type",
-    "bg": "#E8E9D8",
-    "ink": "#183B35",
-    "id": 4
-  },
-  {
-    "chapter": "I · ENDLESS MOTION",
-    "text": "I divide each day\ninto countless refreshes.\nEach time, I believe\nthe next page will be different.",
-    "kind": "stream",
-    "bg": "#E8E9D8",
-    "ink": "#183B35",
-    "id": 5
-  },
-  {
-    "chapter": "I · ENDLESS MOTION",
-    "title": "AGAIN",
-    "text": "",
-    "kind": "again",
-    "bg": "#B1C5AC",
-    "ink": "#183B35",
-    "asset": "shell",
-    "interaction": "fade",
-    "id": 6
-  },
-  {
-    "chapter": "II · THE CARAPACE",
-    "title": "上辺の\n私自身\nなんだよ",
-    "text": "",
-    "kind": "chapter",
-    "bg": "#B9A2CF",
-    "ink": "#183B35",
-    "id": 7
-  },
-  {
-    "chapter": "II · THE CARAPACE",
-    "title": "CARAPACE",
-    "text": "01 / CARAPACE\n02 / FRACTURE\n03 / INNER CHAMBER",
-    "kind": "specimen",
-    "bg": "#E8E9D8",
-    "ink": "#183B35",
-    "asset": "shell",
-    "id": 8
-  },
-  {
-    "chapter": "II · THE CARAPACE",
-    "text": "Not every silence\nmeans refusal.\n\nSometimes, I only need\nto hold myself together.",
-    "kind": "quiet",
-    "bg": "#E8E9D8",
-    "ink": "#183B35",
-    "asset": "interior",
-    "id": 9
-  },
-  {
-    "chapter": "II · THE CARAPACE",
-    "text": "Protecting myself\ndoes not mean keeping you away.",
-    "kind": "reveal",
-    "bg": "#183B35",
-    "ink": "#E8E9D8",
-    "asset": "interior",
-    "interaction": "approach",
-    "id": 10
-  },
-  {
-    "chapter": "III · INWARD DESCENT",
-    "title": "奥底に\n眠る\nルーツ",
-    "text": "",
-    "kind": "chapter",
-    "bg": "#183B35",
-    "ink": "#B9A2CF",
-    "asset": "roots",
-    "id": 11
-  },
-  {
-    "chapter": "III · INWARD DESCENT",
-    "title": "BE\nLOW",
-    "text": "Some things become visible\nonly when we sink below.",
-    "kind": "type",
-    "bg": "#101713",
-    "ink": "#B9A2CF",
-    "asset": "roots",
-    "id": 12
-  },
-  {
-    "chapter": "III · INWARD DESCENT",
-    "text": "The things left unsaid\nhave grown roots in the deep.",
-    "kind": "immersive",
-    "bg": "#101713",
-    "ink": "#E8E9D8",
-    "asset": "roots",
-    "id": 13
-  },
-  {
-    "chapter": "III · INWARD DESCENT",
-    "text": "I have not disappeared.\nFor now, I am simply\nsomewhere deeper.",
-    "kind": "sink",
-    "bg": "#101713",
-    "ink": "#E8E9D8",
-    "asset": "shell",
-    "interaction": "sink",
-    "id": 14
-  },
-  {
-    "chapter": "IV · INNER THUNDER",
-    "title": "低血\nボルト",
-    "text": "VOLT",
-    "kind": "chapter",
-    "bg": "#241d30",
-    "ink": "#B9A2CF",
-    "id": 15
-  },
-  {
-    "chapter": "IV · INNER THUNDER",
-    "text": "There is no sun inside.\nOnly a small current\nthat has not gone out.",
-    "kind": "quiet",
-    "bg": "#101713",
-    "ink": "#B9A2CF",
-    "asset": "shell",
-    "id": 16
-  },
-  {
-    "chapter": "IV · INNER THUNDER",
-    "text": "No one heard it.\nThat does not mean\nit never happened.\n\nSmall things\ncan gather strength.",
-    "kind": "quiet",
-    "bg": "#101713",
-    "ink": "#B9A2CF",
-    "id": 17
-  },
-  {
-    "chapter": "IV · INNER THUNDER",
-    "title": "THUN\nDER",
-    "text": "I am not waiting for daylight.",
-    "kind": "thunder",
-    "bg": "#101713",
-    "ink": "#B9A2CF",
-    "interaction": "glow",
-    "id": 18
-  },
-  {
-    "chapter": "V · FOSSIL MEMORIES",
-    "title": "ろんり\nねす",
-    "text": "",
-    "kind": "chapter",
-    "bg": "#8b9e89",
-    "ink": "#183B35",
-    "asset": "fossils",
-    "id": 19
-  },
-  {
-    "chapter": "V · FOSSIL MEMORIES",
-    "title": "A\nLONE",
-    "text": "I like the night.\nThe world stops asking for an answer.",
-    "kind": "type",
-    "bg": "#183B35",
-    "ink": "#B9A2CF",
-    "id": 20
-  },
-  {
-    "chapter": "V · FOSSIL MEMORIES",
-    "text": "Solitude can have warmth.\nNo explanation needed.\nJust quietly existing.",
-    "kind": "quiet",
-    "bg": "#E8E9D8",
-    "ink": "#183B35",
-    "asset": "shell",
-    "id": 21
-  },
-  {
-    "chapter": "V · FOSSIL MEMORIES",
-    "text": "Someone was here.\nSomeone is still here.\nWe do not know each other’s names.",
-    "kind": "immersive",
-    "bg": "#101713",
-    "ink": "#E8E9D8",
-    "asset": "fossils",
-    "id": 22
-  },
-  {
-    "chapter": "EPILOGUE",
-    "title": "THE NIGHT CONTINUES",
-    "text": "We can each remain silent,\nand still share the same water.",
-    "kind": "quiet",
-    "bg": "#B1C5AC",
-    "ink": "#183B35",
-    "asset": "shell",
-    "id": 23
-  },
-  {
-    "chapter": "EPILOGUE",
-    "text": "Even when we do nothing,\nthe world keeps changing.\n\nStay a little longer,\nif you wish.",
-    "kind": "quiet",
-    "bg": "#E8E9D8",
-    "ink": "#183B35",
-    "id": 24
-  },
-  {
-    "id": 25,
-    "chapter": "THE NIGHT CONTINUES",
-    "title": "CARAPACE",
-    "text": "",
-    "kind": "back",
-    "bg": "#183B35",
-    "ink": "#B9A2CF",
-    "asset": "shell"
-  }
-]
+{
+  "pages": [
+    {
+      "id": 1,
+      "chapter": "PROLOGUE",
+      "text": "硬い殻で 守ってても\n中身は 柔く震えている",
+      "kind": "spread",
+      "bg": "#f0ece3",
+      "ink": "#242522",
+      "accent": "#242522",
+      "lang": "ja",
+      "excerptId": "excerpt-0",
+      "originalId": 1,
+      "key": "original-1"
+    },
+    {
+      "id": 2,
+      "chapter": "PROLOGUE",
+      "text": "CARAPACE follows a shell through protection, descent, inner change, and companionship. It begins with the music and a spoken reflection by ACAね of ZUTOMAYO.\n\nMy reading of that MC centres on movement without progress, a boundary that permits meeting, thoughts settling below the surface, and staying in the night to listen.\n\nThe shell is my response to those ideas: one shelter carrying its marks onward, making room for other lives. Here is space to pause and feel what remains, without needing to arrive anywhere.",
+      "kind": "spread",
+      "bg": "#f0ece3",
+      "ink": "#242522",
+      "accent": "#242522",
+      "lang": "en",
+      "blocks": [
+        {
+          "role": "introduction",
+          "lang": "en",
+          "text": "CARAPACE follows a shell through protection, descent, inner change, and companionship. It begins with the music and a spoken reflection by ACAね of ZUTOMAYO."
+        },
+        {
+          "role": "mc-paraphrase",
+          "lang": "en",
+          "text": "My reading of that MC centres on movement without progress, a boundary that permits meeting, thoughts settling below the surface, and staying in the night to listen.",
+          "source": "supplied-mc-summary"
+        },
+        {
+          "role": "author-response",
+          "lang": "en",
+          "text": "The shell is my response to those ideas: one shelter carrying its marks onward, making room for other lives. Here is space to pause and feel what remains, without needing to arrive anywhere.",
+          "source": "author-response"
+        }
+      ],
+      "originalId": 2,
+      "key": "original-2"
+    },
+    {
+      "id": 3,
+      "chapter": "I · ENDLESS MOTION",
+      "text": "でも壊れない 止まってくれない\n「本当」を知らないまま 進むのさ",
+      "kind": "spread",
+      "bg": "#101d48",
+      "ink": "#e8ddba",
+      "accent": "#d6c68f",
+      "lang": "ja",
+      "title": "秒針を噛む",
+      "excerptId": "excerpt-1",
+      "originalId": 3,
+      "key": "original-3",
+      "chapterNumber": 1,
+      "chapterOpening": true
+    },
+    {
+      "id": 4,
+      "chapter": "I · ENDLESS MOTION",
+      "text": "But it will not break. It will not stop.\nI keep moving without knowing what is real.",
+      "kind": "spread",
+      "bg": "#101d48",
+      "ink": "#e8ddba",
+      "accent": "#d6c68f",
+      "lang": "en",
+      "excerptId": "excerpt-1",
+      "originalId": 4,
+      "key": "original-4",
+      "chapterNumber": 1,
+      "chapterOpening": true
+    },
+    {
+      "id": 5,
+      "key": "chapter-1-passage",
+      "chapter": "1 · ENDLESS MOTION",
+      "chapterNumber": 1,
+      "layout": "reading-motion",
+      "blocks": [
+        {
+          "role": "original",
+          "lang": "en",
+          "text": "Why does answering everything leave me in the same place? A message arrives before the last one has settled. My hands move, yet the shell carries the same unfinished thought. Motion can become a way of keeping that thought from asking anything of me.",
+          "source": "author-response"
+        }
+      ],
+      "text": "Why does answering everything leave me in the same place? A message arrives before the last one has settled. My hands move, yet the shell carries the same unfinished thought. Motion can become a way of keeping that thought from asking anything of me.",
+      "kind": "spread",
+      "bg": "#eee9d9",
+      "ink": "#101d48",
+      "accent": "#74613b",
+      "lang": "en",
+      "cue": "I keep moving.\nI have barely moved."
+    },
+    {
+      "id": 6,
+      "key": "chapter-1-reflection",
+      "chapter": "1 · ENDLESS MOTION",
+      "chapterNumber": 1,
+      "layout": "reading-motion",
+      "blocks": [
+        {
+          "role": "original",
+          "lang": "en",
+          "text": "I begin to notice what collects along the rim: words accepted too quickly, feelings put aside to make room for another signal. The marks remain when the screen goes quiet. Stopping does not erase them; it lets me see what I have been carrying.\n\nI need somewhere a thought can finish without immediately becoming an answer. Perhaps a boundary can hold that space. Before I can turn toward anyone else, I want to hear what is still moving here.",
+          "source": "author-response"
+        }
+      ],
+      "text": "I begin to notice what collects along the rim: words accepted too quickly, feelings put aside to make room for another signal. The marks remain when the screen goes quiet. Stopping does not erase them; it lets me see what I have been carrying.\n\nI need somewhere a thought can finish without immediately becoming an answer. Perhaps a boundary can hold that space. Before I can turn toward anyone else, I want to hear what is still moving here.",
+      "kind": "spread",
+      "bg": "#eee9d9",
+      "ink": "#101d48",
+      "accent": "#74613b",
+      "lang": "en"
+    },
+    {
+      "id": 7,
+      "chapter": "I · ENDLESS MOTION",
+      "text": "生活の偽造 いつも通り 通り過ぎて\n1回言った「わかった。」戻らない\n確信犯でしょ？ 夕食中に泣いた後\n君は笑ってた\n「私もそうだよ。」って 偽りの気持ち合算して\n吐いて 黙って ずっと溜まってく\nこのまま奪って 隠して 忘れたい",
+      "kind": "spread",
+      "bg": "#0b1434",
+      "ink": "#e8ddba",
+      "accent": "#a89b6c",
+      "lang": "ja",
+      "excerptId": "excerpt-2",
+      "interaction": "fade",
+      "originalId": 5,
+      "key": "original-5"
+    },
+    {
+      "id": 8,
+      "chapter": "I · ENDLESS MOTION",
+      "text": "A counterfeit life passes by, as always.\nOnce I said “I understand,” there was no going back.\nYou knew what you were doing, didn’t you? After I cried at dinner,\nyou were smiling.\n“I feel that way too”—adding up feelings that were not true.\nLetting them out, falling silent, letting them pile up.\nTake it away, hide it, let me forget.",
+      "kind": "spread",
+      "bg": "#0b1434",
+      "ink": "#e8ddba",
+      "accent": "#a89b6c",
+      "lang": "en",
+      "excerptId": "excerpt-2",
+      "interaction": "fade",
+      "originalId": 6,
+      "key": "original-6"
+    },
+    {
+      "id": 9,
+      "chapter": "II · THE CARAPACE",
+      "text": "逃げてるわけじゃ ないんだ",
+      "kind": "spread",
+      "bg": "#102f34",
+      "ink": "#e8eeeb",
+      "accent": "#e8eeeb",
+      "lang": "ja",
+      "title": "上辺の私自身なんだよ",
+      "excerptId": "excerpt-3",
+      "originalId": 7,
+      "key": "original-7",
+      "chapterNumber": 2,
+      "chapterOpening": true
+    },
+    {
+      "id": 10,
+      "chapter": "II · THE CARAPACE",
+      "text": "Even beneath a hard, protective shell,\nthe inside trembles softly.",
+      "kind": "spread",
+      "bg": "#102f34",
+      "ink": "#e8eeeb",
+      "accent": "#e8eeeb",
+      "lang": "en",
+      "excerptId": "excerpt-0",
+      "originalId": 8,
+      "key": "original-8",
+      "chapterNumber": 2,
+      "chapterOpening": true
+    },
+    {
+      "id": 11,
+      "key": "chapter-2-passage",
+      "chapter": "2 · THE CARAPACE",
+      "chapterNumber": 2,
+      "layout": "reading-shell",
+      "blocks": [
+        {
+          "role": "original",
+          "lang": "en",
+          "text": "How much of myself can I uncover and still remain here? The shell I carried through all those signals has acquired small marks. I used to read its edge as a refusal. Now I wonder whether it gives a meeting somewhere gentle to begin.",
+          "source": "author-response"
+        },
+        {
+          "role": "translation",
+          "text": "It is not that I am running away.",
+          "lang": "en",
+          "excerptId": "excerpt-3"
+        }
+      ],
+      "text": "How much of myself can I uncover and still remain here? The shell I carried through all those signals has acquired small marks. I used to read its edge as a refusal. Now I wonder whether it gives a meeting somewhere gentle to begin.\n\nIt is not that I am running away.",
+      "kind": "spread",
+      "bg": "#edf1ef",
+      "ink": "#172d31",
+      "accent": "#963f56",
+      "lang": "en",
+      "cue": "A boundary can\nhold us close."
+    },
+    {
+      "id": 12,
+      "key": "chapter-2-reflection",
+      "chapter": "2 · THE CARAPACE",
+      "chapterNumber": 2,
+      "layout": "reading-shell",
+      "blocks": [
+        {
+          "role": "original",
+          "lang": "en",
+          "text": "A boundary can soften without disappearing. I can listen through an opening rather than offer everything at once. What I leave covered does not make the feeling false; it gives that feeling time to find a shape I can share.\n\nInside this shelter, a thought no longer has to defend itself against every arrival. It can settle. I do not need to break the shell to reach you, but I may need to descend within it before I know what I am offering.",
+          "source": "author-response"
+        }
+      ],
+      "text": "A boundary can soften without disappearing. I can listen through an opening rather than offer everything at once. What I leave covered does not make the feeling false; it gives that feeling time to find a shape I can share.\n\nInside this shelter, a thought no longer has to defend itself against every arrival. It can settle. I do not need to break the shell to reach you, but I may need to descend within it before I know what I am offering.",
+      "kind": "spread",
+      "bg": "#edf1ef",
+      "ink": "#172d31",
+      "accent": "#963f56",
+      "lang": "en"
+    },
+    {
+      "id": 13,
+      "chapter": "II · THE CARAPACE",
+      "text": "ただ 心配かけないよう\n顔文字で笑っていよう\n立ち直り方より味方でいたいのさ",
+      "kind": "spread",
+      "bg": "#f0eedf",
+      "ink": "#233c5a",
+      "accent": "#3d65a1",
+      "lang": "ja",
+      "excerptId": "excerpt-4",
+      "originalId": 9,
+      "key": "original-9"
+    },
+    {
+      "id": 14,
+      "chapter": "II · THE CARAPACE",
+      "text": "Just so I do not make anyone worry,\nI will keep smiling in emoticons.\nMore than showing you how to recover, I want to be on your side.",
+      "kind": "spread",
+      "bg": "#f0eedf",
+      "ink": "#233c5a",
+      "accent": "#3d65a1",
+      "lang": "en",
+      "excerptId": "excerpt-4",
+      "interaction": "approach",
+      "originalId": 10,
+      "key": "original-10"
+    },
+    {
+      "id": 15,
+      "chapter": "III · INWARD DESCENT",
+      "text": "僕の奥底に眠るルーツ見せびらかし隊\nとりあえずでいいの生きた証残し隊",
+      "kind": "spread",
+      "bg": "#17394f",
+      "ink": "#d5e8ed",
+      "accent": "#b6aed5",
+      "lang": "ja",
+      "title": "奥底に眠るルーツ",
+      "excerptId": "excerpt-5",
+      "originalId": 11,
+      "key": "original-11",
+      "chapterNumber": 3,
+      "chapterOpening": true
+    },
+    {
+      "id": 16,
+      "chapter": "III · INWARD DESCENT",
+      "text": "I want to show the roots sleeping deep inside me.\nFor now, anything will do—I want to leave proof that I lived.",
+      "kind": "spread",
+      "bg": "#17394f",
+      "ink": "#d5e8ed",
+      "accent": "#b6aed5",
+      "lang": "en",
+      "excerptId": "excerpt-5",
+      "originalId": 12,
+      "key": "original-12",
+      "chapterNumber": 3,
+      "chapterOpening": true
+    },
+    {
+      "id": 17,
+      "key": "chapter-3-passage",
+      "chapter": "3 · INWARD DESCENT",
+      "chapterNumber": 3,
+      "layout": "reading-roots",
+      "blocks": [
+        {
+          "role": "original",
+          "lang": "en",
+          "text": "If I sink below the surface, have I fallen behind? I take the same marked shell with me. Its edge no longer measures my distance from everyone else. Here, it holds a little silence around the thoughts that could not finish above.",
+          "source": "author-response"
+        }
+      ],
+      "text": "If I sink below the surface, have I fallen behind? I take the same marked shell with me. Its edge no longer measures my distance from everyone else. Here, it holds a little silence around the thoughts that could not finish above.",
+      "kind": "spread",
+      "bg": "#ddebf0",
+      "ink": "#17394f",
+      "accent": "#62537a",
+      "lang": "en",
+      "cue": "Below the surface,\na thought takes root."
+    },
+    {
+      "id": 18,
+      "key": "chapter-3-reflection",
+      "chapter": "3 · INWARD DESCENT",
+      "chapterNumber": 3,
+      "layout": "reading-roots",
+      "blocks": [
+        {
+          "role": "original",
+          "lang": "en",
+          "text": "What settles is not simply what has been lost. An old impression meets a new feeling; a small root follows the fork in the rim. Nothing announces the change. The surface can look still while something beneath it finds another direction.\n\nI stay without turning the depth into a test. Growth may be uneven, and I cannot promise where it leads. But if life can continue unseen here, perhaps quietness tells me less about its strength than I thought.",
+          "source": "author-response"
+        }
+      ],
+      "text": "What settles is not simply what has been lost. An old impression meets a new feeling; a small root follows the fork in the rim. Nothing announces the change. The surface can look still while something beneath it finds another direction.\n\nI stay without turning the depth into a test. Growth may be uneven, and I cannot promise where it leads. But if life can continue unseen here, perhaps quietness tells me less about its strength than I thought.",
+      "kind": "spread",
+      "bg": "#ddebf0",
+      "ink": "#17394f",
+      "accent": "#62537a",
+      "lang": "en"
+    },
+    {
+      "id": 19,
+      "chapter": "III · INWARD DESCENT",
+      "text": "鈍くなった感情\n酸っぱい痛みで全身\n染み込みたい\n何かを越えなくても 今日は染まってく",
+      "kind": "spread",
+      "bg": "#123943",
+      "ink": "#e3eef1",
+      "accent": "#b6aed5",
+      "lang": "ja",
+      "excerptId": "excerpt-6",
+      "originalId": 13,
+      "key": "original-13"
+    },
+    {
+      "id": 20,
+      "chapter": "III · INWARD DESCENT",
+      "text": "Feelings that have grown dull.\nI want a sour ache\nto seep through my whole body.\nEven without overcoming anything, today takes on colour.",
+      "kind": "spread",
+      "bg": "#123943",
+      "ink": "#e3eef1",
+      "accent": "#b6aed5",
+      "lang": "en",
+      "excerptId": "excerpt-6",
+      "interaction": "sink",
+      "originalId": 14,
+      "key": "original-14"
+    },
+    {
+      "id": 21,
+      "chapter": "IV · INNER THUNDER",
+      "text": "脳みそ達止められない 操れない僕に\n期待したいんだ",
+      "kind": "spread",
+      "bg": "#ad86bb",
+      "ink": "#282732",
+      "accent": "#385337",
+      "lang": "ja",
+      "title": "低血ボルト",
+      "excerptId": "excerpt-7",
+      "originalId": 15,
+      "key": "original-15",
+      "chapterNumber": 4,
+      "chapterOpening": true
+    },
+    {
+      "id": 22,
+      "chapter": "IV · INNER THUNDER",
+      "text": "I want to have faith in this self I cannot control,\nwhose thoughts will not stop.",
+      "kind": "spread",
+      "bg": "#ad86bb",
+      "ink": "#282732",
+      "accent": "#385337",
+      "lang": "en",
+      "excerptId": "excerpt-7",
+      "originalId": 16,
+      "key": "original-16",
+      "chapterNumber": 4,
+      "chapterOpening": true
+    },
+    {
+      "id": 23,
+      "key": "chapter-4-passage",
+      "chapter": "4 · INNER THUNDER",
+      "chapterNumber": 4,
+      "layout": "reading-thunder",
+      "blocks": [
+        {
+          "role": "original",
+          "lang": "en",
+          "text": "What remains alive when nothing on the outside seems to move? The shell keeps its familiar outline. Roots and old impressions lie within it, almost invisible. For a moment, an inner current catches their edges, and I see a world that was already there.",
+          "source": "author-response"
+        }
+      ],
+      "text": "What remains alive when nothing on the outside seems to move? The shell keeps its familiar outline. Roots and old impressions lie within it, almost invisible. For a moment, an inner current catches their edges, and I see a world that was already there.",
+      "kind": "spread",
+      "bg": "#dce8d5",
+      "ink": "#282732",
+      "accent": "#665073",
+      "lang": "en",
+      "cue": "Something in me\nis still sounding."
+    },
+    {
+      "id": 24,
+      "key": "chapter-4-reflection",
+      "chapter": "4 · INNER THUNDER",
+      "chapterNumber": 4,
+      "layout": "reading-thunder",
+      "blocks": [
+        {
+          "role": "original",
+          "lang": "en",
+          "text": "The light passes. It has not made me stronger or solved what I could not name. It has only shown that silence was never the whole story. Something continues beneath the surface without needing an audience, a verdict, or a brighter version of myself.\n\nOne day the shell may be only a trace. For now, I can listen to this uneven life without demanding that it become a declaration. A faint movement inside may help me recognise another faint movement nearby.",
+          "source": "author-response"
+        }
+      ],
+      "text": "The light passes. It has not made me stronger or solved what I could not name. It has only shown that silence was never the whole story. Something continues beneath the surface without needing an audience, a verdict, or a brighter version of myself.\n\nOne day the shell may be only a trace. For now, I can listen to this uneven life without demanding that it become a declaration. A faint movement inside may help me recognise another faint movement nearby.",
+      "kind": "spread",
+      "bg": "#dce8d5",
+      "ink": "#282732",
+      "accent": "#665073",
+      "lang": "en"
+    },
+    {
+      "id": 25,
+      "chapter": "IV · INNER THUNDER",
+      "text": "たとえ否定しかしない誰かを\n正義まで押し付ける客観を\n見逃しは出来ないけど\n響かないから\n同調したって中身無くて\n正しさが正しくなれないほど\n簡単に僕らを表せないように\nお口直しを",
+      "kind": "spread",
+      "bg": "#282732",
+      "ink": "#cbe9b8",
+      "accent": "#ad86bb",
+      "lang": "ja",
+      "excerptId": "excerpt-8",
+      "interaction": "glow",
+      "originalId": 17,
+      "key": "original-17"
+    },
+    {
+      "id": 26,
+      "chapter": "IV · INNER THUNDER",
+      "text": "Though I cannot overlook someone who only denies,\nor an objectivity that imposes even its own justice,\nit does not resonate.\nEven agreement can be empty.\nUntil being right can no longer be right—\nso that we cannot be described so simply,\na change of taste.",
+      "kind": "spread",
+      "bg": "#282732",
+      "ink": "#cbe9b8",
+      "accent": "#ad86bb",
+      "lang": "en",
+      "excerptId": "excerpt-8",
+      "interaction": "glow",
+      "originalId": 18,
+      "key": "original-18"
+    },
+    {
+      "id": 27,
+      "chapter": "V · FOSSIL MEMORIES",
+      "text": "寂しさが 心地いい\nすぐ 二人ぼっち",
+      "kind": "spread",
+      "bg": "#fffdf9",
+      "ink": "#2465ad",
+      "accent": "#2465ad",
+      "lang": "ja",
+      "title": "ろんりねす",
+      "excerptId": "excerpt-9",
+      "originalId": 19,
+      "key": "original-19",
+      "chapterNumber": 5,
+      "chapterOpening": true
+    },
+    {
+      "id": 28,
+      "chapter": "V · FOSSIL MEMORIES",
+      "text": "Loneliness feels comfortable.\nSoon, just the two of us, alone together.",
+      "kind": "spread",
+      "bg": "#fffdf9",
+      "ink": "#2465ad",
+      "accent": "#2465ad",
+      "lang": "en",
+      "excerptId": "excerpt-9",
+      "originalId": 20,
+      "key": "original-20",
+      "chapterNumber": 5,
+      "chapterOpening": true
+    },
+    {
+      "id": 29,
+      "key": "chapter-5-passage",
+      "chapter": "5 · QUIET COMPANIONSHIP",
+      "chapterNumber": 5,
+      "layout": "reading-companions",
+      "blocks": [
+        {
+          "role": "excerpt",
+          "text": "分かち合える哀愁濃度 こんなに",
+          "lang": "ja",
+          "excerptId": "excerpt-10"
+        },
+        {
+          "role": "translation",
+          "text": "So much melancholy that we can share.",
+          "lang": "en",
+          "excerptId": "excerpt-10"
+        },
+        {
+          "role": "excerpt",
+          "text": "またいつかはキミに会いたい\n元気でいてください",
+          "lang": "ja",
+          "excerptId": "excerpt-11"
+        },
+        {
+          "role": "translation",
+          "text": "I want to see you again someday.\nPlease stay well.",
+          "lang": "en",
+          "excerptId": "excerpt-11"
+        },
+        {
+          "role": "translation",
+          "text": "If we are going to be bound to the past,\nwhy not cherish it tenderly?",
+          "lang": "en",
+          "excerptId": "excerpt-12"
+        },
+        {
+          "role": "excerpt",
+          "text": "散歩へ ゆこうよ",
+          "lang": "ja",
+          "excerptId": "excerpt-13"
+        }
+      ],
+      "text": "分かち合える哀愁濃度 こんなに\n\nSo much melancholy that we can share.\n\nまたいつかはキミに会いたい\n元気でいてください\n\nI want to see you again someday.\nPlease stay well.\n\nIf we are going to be bound to the past,\nwhy not cherish it tenderly?\n\n散歩へ ゆこうよ",
+      "kind": "spread",
+      "bg": "#f0f3f5",
+      "ink": "#214552",
+      "accent": "#655681",
+      "lang": "ja",
+      "cue": "I can stay here\nand listen."
+    },
+    {
+      "id": 30,
+      "key": "chapter-5-reflection",
+      "chapter": "5 · QUIET COMPANIONSHIP",
+      "chapterNumber": 5,
+      "layout": "reading-companions",
+      "blocks": [
+        {
+          "role": "original",
+          "lang": "en",
+          "text": "I notice a leaf impression beside the familiar fork in the shell. A small spiral rests along the rim. These marks are not all mine. Other lives have touched this shelter without asking me to understand them completely.\n\nA faint mark answers another across the space between us. I cannot tell whether its maker is nearby. I can leave room for that uncertainty, as I leave room for your silence.\n\nThe night does not have to end for us to meet. I can stay beside what you leave here and listen, carrying my own marks without making them the measure of yours.",
+          "source": "author-response"
+        }
+      ],
+      "text": "I notice a leaf impression beside the familiar fork in the shell. A small spiral rests along the rim. These marks are not all mine. Other lives have touched this shelter without asking me to understand them completely.\n\nA faint mark answers another across the space between us. I cannot tell whether its maker is nearby. I can leave room for that uncertainty, as I leave room for your silence.\n\nThe night does not have to end for us to meet. I can stay beside what you leave here and listen, carrying my own marks without making them the measure of yours.",
+      "kind": "spread",
+      "bg": "#f0f3f5",
+      "ink": "#214552",
+      "accent": "#655681",
+      "lang": "en"
+    },
+    {
+      "id": 31,
+      "chapter": "V · FOSSIL MEMORIES",
+      "text": "分かち合える哀愁濃度 こんなに",
+      "kind": "spread",
+      "bg": "#294a5b",
+      "ink": "#e7eef0",
+      "accent": "#c2b9d9",
+      "lang": "ja",
+      "excerptId": "excerpt-10",
+      "originalId": 21,
+      "key": "original-21"
+    },
+    {
+      "id": 32,
+      "chapter": "V · FOSSIL MEMORIES",
+      "text": "I want to see you again someday.\nPlease stay well.",
+      "kind": "spread",
+      "bg": "#294a5b",
+      "ink": "#e7eef0",
+      "accent": "#c2b9d9",
+      "lang": "en",
+      "excerptId": "excerpt-11",
+      "originalId": 22,
+      "key": "original-22"
+    },
+    {
+      "id": 33,
+      "chapter": "EPILOGUE",
+      "text": "過去に縛られてるくらいなら\n大切に可愛がっていよう？",
+      "kind": "spread",
+      "bg": "#c6c5b1",
+      "ink": "#2b453b",
+      "accent": "#b284a6",
+      "lang": "ja",
+      "excerptId": "excerpt-12",
+      "originalId": 23,
+      "key": "original-23",
+      "blocks": [
+        {
+          "role": "translation",
+          "text": "If we are going to be bound to the past,\nwhy not cherish it tenderly?",
+          "lang": "en",
+          "excerptId": "excerpt-12"
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "chapter": "EPILOGUE",
+      "text": "Let us go for a walk.",
+      "kind": "spread",
+      "bg": "#c6c5b1",
+      "ink": "#2b453b",
+      "accent": "#b284a6",
+      "lang": "en",
+      "excerptId": "excerpt-13",
+      "originalId": 24,
+      "key": "original-24"
+    },
+    {
+      "id": 35,
+      "chapter": "TITLE GALLERY",
+      "text": "",
+      "kind": "gallery",
+      "bg": "#eee9de",
+      "ink": "#292b29",
+      "accent": "#45443e",
+      "lang": "ja",
+      "originalId": 25,
+      "key": "original-25"
+    },
+    {
+      "id": 36,
+      "chapter": "TITLE GALLERY",
+      "text": "",
+      "kind": "gallery",
+      "bg": "#eee9de",
+      "ink": "#292b29",
+      "accent": "#45443e",
+      "lang": "ja",
+      "originalId": 26,
+      "key": "original-26"
+    }
+  ],
+  "chapters": [
+    {
+      "number": 1,
+      "name": "秒針を噛む",
+      "label": "ENDLESS MOTION",
+      "opening": [
+        1
+      ],
+      "response": [
+        2
+      ],
+      "cue": "I keep moving.\nI have barely moved.",
+      "motif": "STILL / MOVING",
+      "bg": "#101d48",
+      "ink": "#d6c68f",
+      "accent": "#a89b6c",
+      "prose": "Why does answering everything leave me in the same place? A message arrives before the last one has settled. My hands move, yet the shell carries the same unfinished thought. Motion can become a way of keeping that thought from asking anything of me.\n\nI begin to notice what collects along the rim: words accepted too quickly, feelings put aside to make room for another signal. The marks remain when the screen goes quiet. Stopping does not erase them; it lets me see what I have been carrying.\n\nI need somewhere a thought can finish without immediately becoming an answer. Perhaps a boundary can hold that space. Before I can turn toward anyone else, I want to hear what is still moving here."
+    },
+    {
+      "number": 2,
+      "name": "上辺の私自身なんだよ",
+      "label": "THE CARAPACE",
+      "opening": [
+        3,
+        0
+      ],
+      "response": [
+        4
+      ],
+      "cue": "A boundary can\nhold us close.",
+      "motif": "SOFT / BOUNDARY",
+      "bg": "#c8e1df",
+      "ink": "#172d31",
+      "accent": "#963f56",
+      "prose": "How much of myself can I uncover and still remain here? The shell I carried through all those signals has acquired small marks. I used to read its edge as a refusal. Now I wonder whether it gives a meeting somewhere gentle to begin.\n\nA boundary can soften without disappearing. I can listen through an opening rather than offer everything at once. What I leave covered does not make the feeling false; it gives that feeling time to find a shape I can share.\n\nInside this shelter, a thought no longer has to defend itself against every arrival. It can settle. I do not need to break the shell to reach you, but I may need to descend within it before I know what I am offering."
+    },
+    {
+      "number": 3,
+      "name": "奥底に眠るルーツ",
+      "label": "INWARD DESCENT",
+      "opening": [
+        5
+      ],
+      "response": [
+        6
+      ],
+      "cue": "Below the surface,\na thought takes root.",
+      "motif": "DOWN / WITHIN",
+      "bg": "#17394f",
+      "ink": "#d5e8ed",
+      "accent": "#b6aed5",
+      "prose": "If I sink below the surface, have I fallen behind? I take the same marked shell with me. Its edge no longer measures my distance from everyone else. Here, it holds a little silence around the thoughts that could not finish above.\n\nWhat settles is not simply what has been lost. An old impression meets a new feeling; a small root follows the fork in the rim. Nothing announces the change. The surface can look still while something beneath it finds another direction.\n\nI stay without turning the depth into a test. Growth may be uneven, and I cannot promise where it leads. But if life can continue unseen here, perhaps quietness tells me less about its strength than I thought."
+    },
+    {
+      "number": 4,
+      "name": "低血ボルト",
+      "label": "INNER THUNDER",
+      "opening": [
+        7
+      ],
+      "response": [
+        8
+      ],
+      "cue": "Something in me\nis still sounding.",
+      "motif": "INNER / CURRENT",
+      "bg": "#ad86bb",
+      "ink": "#282732",
+      "accent": "#385337",
+      "prose": "What remains alive when nothing on the outside seems to move? The shell keeps its familiar outline. Roots and old impressions lie within it, almost invisible. For a moment, an inner current catches their edges, and I see a world that was already there.\n\nThe light passes. It has not made me stronger or solved what I could not name. It has only shown that silence was never the whole story. Something continues beneath the surface without needing an audience, a verdict, or a brighter version of myself.\n\nOne day the shell may be only a trace. For now, I can listen to this uneven life without demanding that it become a declaration. A faint movement inside may help me recognise another faint movement nearby."
+    },
+    {
+      "number": 5,
+      "name": "ろんりねす",
+      "label": "QUIET COMPANIONSHIP",
+      "opening": [
+        9
+      ],
+      "response": [
+        10,
+        11
+      ],
+      "cue": "I can stay here\nand listen.",
+      "motif": "ALONE / TOGETHER",
+      "bg": "#e7eef0",
+      "ink": "#214552",
+      "accent": "#655681",
+      "prose": "I notice a leaf impression beside the familiar fork in the shell. A small spiral rests along the rim. These marks are not all mine. Other lives have touched this shelter without asking me to understand them completely.\n\nA faint mark answers another across the space between us. I cannot tell whether its maker is nearby. I can leave room for that uncertainty, as I leave room for your silence.\n\nThe night does not have to end for us to meet. I can stay beside what you leave here and listen, carrying my own marks without making them the measure of yours."
+    }
+  ]
+}

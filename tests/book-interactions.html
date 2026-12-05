@@ -1,6 +1,8 @@
-<!doctype html><meta charset="utf-8"><title>CARAPACE motion check</title><style>body{margin:0;background:#101713;color:#eee6d5}#stage{position:absolute;inset:70px 0 0;touch-action:none}header{position:relative;z-index:1;padding:18px}button{margin-right:20px}</style><header><button id="next">Next</button><button id="prev">Previous</button><button id="reduce">Reduce motion</button><span id="state">Loading</span></header><div id="stage"></div><script type="module">
+<!doctype html><meta charset="utf-8"><title>CARAPACE motion check</title><style>body{margin:0;background:#101713;color:#eee6d5}#stage{position:absolute;inset:70px 0 0;touch-action:none}header{position:relative;z-index:1;padding:18px}button{margin-right:20px}</style><header><button id="next">Next</button><button id="prev">Previous</button><button id="reduce">Reduce motion</button><span id="state">Loading</span></header><pre id="events" style="position:absolute;top:38px;left:18px;z-index:2;font-size:11px;pointer-events:none"></pre><div id="stage"></div><script type="module">
 import {createBook} from '/src/book.ts';
+const events=[];
 const status=document.querySelector('#state'),stage=document.querySelector('#stage');let reduced=false;
 const book=await createBook(stage,i=>{stage.dataset.spread=i;status.textContent=`Spread ${i} · reduced ${reduced}`},()=>{},()=>{status.textContent='WebGL error'});
+for(const type of ['pointerdown','pointerup','pointercancel'])stage.addEventListener(type,e=>{events.push(`${type} ${Math.round(e.clientX)},${Math.round(e.clientY)}`);document.querySelector('#events').textContent=events.slice(-4).join(' · ');});
 document.querySelector('#next').onclick=()=>book.go(1);document.querySelector('#prev').onclick=()=>book.go(-1);document.querySelector('#reduce').onclick=()=>{reduced=!reduced;book.setReduced(reduced);status.textContent=`Spread ${stage.dataset.spread} · reduced ${reduced}`};
 </script>

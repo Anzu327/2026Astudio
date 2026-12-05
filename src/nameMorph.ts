@@ -34,12 +34,16 @@ function name(c:CanvasRenderingContext2D,x:number,y:number,p:number){
  }
  c.restore();
 }
-export function paintPrologueIntroduction(c:CanvasRenderingContext2D,t:string,p=0){
- c.save();c.font=EN;let line='',y=405;
+export function paintPrologueIntroduction(c:CanvasRenderingContext2D,t:string,p=0,startY=405,x=1080,width=620){
+ c.save();c.font=EN;let line='',y=startY;
  const draw=()=>{const content=line.trimEnd(),at=content.indexOf(english);
-  if(at<0)c.fillText(content,1080,y);
-  else{const prefix=content.slice(0,at);c.fillText(prefix,1080,y);name(c,1080+c.measureText(prefix).width,y,p);}
+  if(at<0)c.fillText(content,x,y);
+  else{const prefix=content.slice(0,at);c.fillText(prefix,x,y);name(c,x+c.measureText(prefix).width,y,p);}
  };
- for(const token of t.match(/\S+\s*|\s+/g)??[]){if(c.measureText(line+token).width>620&&line){draw();y+=58;line=token.trimStart();}else line+=token;}
- draw();c.restore();
+ c.save();c.font=JA;const completeNameWidth=c.measureText(japanese).width;c.restore();
+ for(const token of t.match(/\S+\s*|\s+/g)??[]){
+  const reserve=token.includes(english)?Math.max(c.measureText(token).width,completeNameWidth):c.measureText(token).width;
+  if(c.measureText(line).width+reserve>width&&line){draw();y+=58;line=token.trimStart();}else line+=token;
+ }
+ draw();c.restore();return y+58;
 }

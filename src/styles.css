@@ -13,3 +13,60 @@
 
 
 
+
+.hand-camera-debug {
+  position: fixed;
+  inset: 14px auto auto 14px;
+  z-index: 5;
+  width: min(240px, calc(100vw - 28px));
+  max-height: calc(100vh - 28px);
+  overflow: auto;
+  border: 1px solid #B9A2CF;
+  background: #101713;
+  color: #E8E9D8;
+  font: 12px/1.4 monospace;
+}
+.hand-camera-debug canvas:not([hidden]) {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #1B251F;
+}
+.hand-camera-debug p {
+  margin: 0;
+  padding: 7px 9px;
+}
+
+.camera-buttons {
+  display: flex;
+  gap: 5px;
+  padding: 5px;
+}
+.hand-camera-debug button,
+.hand-camera-debug select {
+  min-width: 0;
+  border: 1px solid #777487;
+  border-radius: 2px;
+  background: #1B251F;
+  color: inherit;
+  font: inherit;
+  padding: 4px 6px;
+}
+.hand-camera-debug select {
+  width: calc(100% - 10px);
+  margin: 0 5px 5px;
+}
+.hand-camera-debug button[aria-pressed='true'] {
+  background: #B9A2CF;
+  color: #101713;
+}
+.camera-calibration {
+  border-top: 1px solid #777487;
+}
+
+.camera-calibration select {
+  margin-top: 5px;
+}
+.hand-camera-debug .picking-page-corners {
+  cursor: crosshair;
+}

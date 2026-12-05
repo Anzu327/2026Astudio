@@ -10,7 +10,7 @@ export function App(){
  useEffect(()=>{let closed=false;createBook(host.current!, i=>setIndex(i),()=>setReady(true),()=>{setError(true);setReady(true);}).then(b=>{if(closed)b.destroy();else {book.current=b;b.setReduced(reducedRef.current);}}).catch(()=>{setError(true);setReady(true);});return()=>{closed=true;book.current?.destroy();};},[]);
  useEffect(()=>{book.current?.setReduced(reduced);},[reduced]);
  const go=(d:number)=>{if(error)setIndex(i=>d>0&&i===max?0:Math.max(0,Math.min(max,i+d)));else book.current?.go(d);};
- useEffect(()=>{const fn=(e:KeyboardEvent)=>{if(e.key==='ArrowRight'){e.preventDefault();go(1);}if(e.key==='ArrowLeft'){e.preventDefault();go(-1);}};window.addEventListener('keydown',fn);return()=>window.removeEventListener('keydown',fn);},[error,max]);
+ useEffect(()=>{const fn=(e:KeyboardEvent)=>{if(e.target instanceof Element&&e.target.closest('.hand-camera-debug select'))return;if(e.key==='ArrowRight'){e.preventDefault();go(1);}if(e.key==='ArrowLeft'){e.preventDefault();go(-1);}};window.addEventListener('keydown',fn);return()=>window.removeEventListener('keydown',fn);},[error,max]);
 
  useEffect(()=>{if(!error)return;let dead=false;loadAssets().then(assets=>{const imgs=allPages.map(p=>{const c=document.createElement('canvas');c.width=W;c.height=H;paint(p,c,assets,{time:20,approach:1,reduced:true});return c.toDataURL();});if(!dead)setFlat(imgs);}).catch(()=>{});return()=>{dead=true;};},[error]);
  return <main className="experience" data-spread={index}><Background reduced={reduced}/>

@@ -5,7 +5,7 @@ const bundled=await build({entryPoints:['src/paperGeometry.ts'],bundle:true,plat
 const geometry=await import('data:text/javascript;base64,'+Buffer.from(bundled.outputFiles[0].text).toString('base64'));
 const contentBundle=await build({entryPoints:['src/content.ts'],bundle:true,platform:'node',format:'esm',write:false});
 const content={code:contentBundle.outputFiles[0].text};
-const {allPages,pages,lastSpread,excerpts,songTitles,chapters,originalPages}=await import('data:text/javascript;base64,'+Buffer.from(content.code).toString('base64'));
+const {allPages,pages,lastSpread,excerpts,songTitles,chapters,originalPages,closingSongTitles,introductionBlocks}=await import('data:text/javascript;base64,'+Buffer.from(content.code).toString('base64'));
 test('all 36 content pages remain between cover and back cover',()=>{assert.equal(pages.length,36);assert.deepEqual(allPages.map(p=>p.id),Array.from({length:38},(_,i)=>i));});
 test('inspiration attribution occurs only in the introduction',()=>{assert.deepEqual(allPages.filter(p=>(p.text+p.title).includes('ZUTOMAYO')).map(p=>p.id),[2]);});
 test('the cylindrical page remains finite at both flat limits and across tilted curls',()=>{
@@ -54,7 +54,7 @@ test('closed-cover endpoints and their stationary underpage share the same movin
 });
 
 
-test('all original pages retain v1.0 content and order with authorized chapter and prologue recoloring',async()=>{
+test('all original pages retain v1.0 content and order with authorized chapter recoloring and P02 introduction revision',async()=>{
  const {execFileSync}=await import('node:child_process');
  const saved=await transform(execFileSync('git',['show','v1.0:src/content.ts'],{encoding:'utf8'}),{loader:'ts',format:'esm'});
  const baseline=await import('data:text/javascript;base64,'+Buffer.from(saved.code).toString('base64'));
@@ -63,6 +63,7 @@ test('all original pages retain v1.0 content and order with authorized chapter a
  assert.deepEqual(retained.map(p=>p.originalId),Array.from({length:26},(_,i)=>i+1));
  for(const p of retained){const {id,originalId,key,chapterNumber,chapterOpening,blocks,...rest}=p;const {id:oldId,...old}=baseline.pages[originalId-1];
   if(originalId<=22||originalId>=25){for(const key of ['bg','ink','accent']){delete rest[key];delete old[key];}}
+  if(originalId===2){delete rest.text;delete old.text;}
   assert.deepEqual(rest,old);}
 });
 test('five merged openings precede reading and response spreads',()=>{
@@ -80,18 +81,21 @@ test('all selected passages have complete Japanese and English counterparts in t
 });
 test('five original English reflections respect the agreed length and paragraph structure',()=>{
  for(const ch of chapters){const count=ch.prose.split(/\s+/).length;assert.ok(count>=100&&count<=140,`${ch.number}: ${count}`);assert.equal(ch.prose.split('\n\n').length,3);}
- assert.equal(pages.flatMap(p=>p.blocks??[]).filter(b=>b.role==='original').length,5);
+ for(const ch of chapters){
+  const blocks=pages.filter(p=>p.chapterNumber===ch.number&&p.layout?.startsWith('reading-')).flatMap(p=>p.blocks??[]).filter(b=>b.role==='original');
+  assert.equal(blocks.map(b=>b.text).join('\n\n'),ch.prose);assert.ok(blocks.every(b=>b.source==='author-response'));
+ }
 });
 test('prose reading spreads remain free of added illustrations',()=>{assert.ok(pages.filter(p=>p.layout?.startsWith('reading-')).every(p=>!p.asset));});
 
-test('merging preserves chapter prose and original text from v2.0',async()=>{
+test('chapter identities and original passages remain preserved after narrative revision',async()=>{
  const {execFileSync}=await import('node:child_process');
  const saved=await transform(execFileSync('git',['show','74aa279:src/content.ts'],{encoding:'utf8'}),{loader:'ts',format:'esm'});
  const baseline=await import('data:text/javascript;base64,'+Buffer.from(saved.code).toString('base64'));
- assert.deepEqual(chapters.map(ch=>[ch.name,ch.label,ch.cue,ch.prose]),baseline.chapters.map(ch=>[ch.name,ch.label,ch.cue,ch.prose]));
+ assert.deepEqual(chapters.map(ch=>[ch.name,ch.label,ch.cue]),baseline.chapters.map(ch=>[ch.name,ch.label,ch.cue]));
  for(const p of pages.filter(p=>p.originalId)){
   const old=baseline.pages.find(v=>v.originalId===p.originalId);
-  assert.equal(p.text,old.text);assert.equal(p.title,old.title);
+  if(p.id!==2)assert.equal(p.text,old.text);assert.equal(p.title,old.title);
  }
  const reading=pages.find(p=>p.key==='chapter-5-passage');
  for(const [id,lang] of [['excerpt-12','en'],['excerpt-13','ja']])assert.ok(reading.blocks.some(b=>b.excerptId===id&&b.lang===lang));
@@ -106,4 +110,41 @@ test('chapter body text has strong paper contrast and illustrations are distinct
  assert.ok(chapterVisuals.every(v=>v.separatorAsset!==v.asset&&v.separatorAsset!==v.openingAsset));
  assert.equal(new Set(chapterVisuals.map(v=>v.album)).size,4);
  assert.equal(chapterVisuals[2].album,chapterVisuals[4].album);
+});
+
+
+test('MC paraphrase is distinct from author response and appears only in P02',()=>{
+ assert.deepEqual(introductionBlocks.map(b=>b.role),['introduction','mc-paraphrase','author-response']);
+ assert.equal(introductionBlocks[1].source,'supplied-mc-summary');
+ assert.equal(introductionBlocks[2].source,'author-response');
+ const count=pages[1].text.split(/\s+/).length;assert.ok(count>=80&&count<=100);
+ assert.deepEqual(pages.filter(p=>p.blocks?.some(b=>b.role==='mc-paraphrase')).map(p=>p.id),[2]);
+});
+test('reading pages advance original prose without duplicating opening excerpts',()=>{
+ for(const ch of chapters){
+  const reading=pages.filter(p=>p.chapterNumber===ch.number&&p.layout?.startsWith('reading-'));
+  const excerptBlocks=reading.flatMap(p=>p.blocks).filter(b=>b.role==='excerpt'||b.role==='translation');
+  if(ch.number<=4)assert.deepEqual(excerptBlocks.map(b=>[b.excerptId,b.lang]),ch.number===2?[['excerpt-3','en']]:[]);
+  else for(const [id,lang] of [['excerpt-10','ja'],['excerpt-10','en'],['excerpt-11','ja'],['excerpt-11','en'],['excerpt-12','en'],['excerpt-13','ja']])assert.ok(excerptBlocks.some(b=>b.excerptId===id&&b.lang===lang));
+ }
+ assert.equal(closingSongTitles.length,42);assert.equal(new Set(closingSongTitles).size,42);
+});
+test('v1.3 page structure, palettes and all unapproved content remain identical',async()=>{
+ const {execFileSync}=await import('node:child_process');
+ const baselineBundle=await build({stdin:{contents:execFileSync('git',['show','aefd134:src/content.ts'],{encoding:'utf8'}),resolveDir:process.cwd()+'/src',loader:'ts'},bundle:true,platform:'node',format:'esm',write:false});
+ const baseline=await import('data:text/javascript;base64,'+Buffer.from(baselineBundle.outputFiles[0].text).toString('base64'));
+ for(const p of allPages){
+  const before=baseline.allPages.find(b=>b.id===p.id),actual={...p},expected={...before};
+  if(p.id===2||p.layout?.startsWith('reading-'))for(const key of ['text','blocks','lang']){delete actual[key];delete expected[key];}
+  assert.deepEqual(actual,expected,`Unexpected change on P${p.id}`);
+ }
+});
+test('inner glimpse has one bounded peak, a lasting print state and a static reduced mode',async()=>{
+ const bundle=await build({entryPoints:['src/thunderExposure.ts'],bundle:true,platform:'node',format:'esm',write:false});
+ const {thunderExposure:exposure,THUNDER_DURATION}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+ assert.equal(THUNDER_DURATION,2.6);assert.equal(exposure(0),.24);assert.equal(exposure(.5),.24);
+ assert.equal(exposure(.9),.85);assert.equal(exposure(1.4),.85);assert.equal(exposure(2.6),.55);assert.equal(exposure(60),.55);
+ for(const t of [0,.5,.7,.9,1.4,2,2.6,60])assert.equal(exposure(t,true),.55);
+ for(let t=0;t<=4;t+=.01)assert.ok(exposure(t)>=.24-1e-12&&exposure(t)<=.85+1e-12);
+ for(const t of [.5,.9,1.4,2.6])assert.ok(Math.abs(exposure(t-.0001)-exposure(t+.0001))<.002);
 });

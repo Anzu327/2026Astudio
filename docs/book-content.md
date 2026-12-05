@@ -1,225 +1,315 @@
-# CARAPACE · Book content
+# CARAPACE — current 36-page content
+
+The MC is paraphrased from the supplied themes; original responses are not quotations.
 
 ## Cover · AN ATLAS OF INNER WORLDS
 
-CARA / PACE
+CARAPACE
 
 An Interactive Art Book
 
-Layout: cover; paper: #183B35; ink: #B9A2CF
-
 ## P01 · PROLOGUE
 
-Sometimes,
-I need a shell
-to keep feeling the world.
-
-Layout: quiet; paper: #E8E9D8; ink: #183B35
+硬い殻で 守ってても
+中身は 柔く震えている
 
 ## P02 · PROLOGUE
 
-ABOUT CARAPACE
+**introduction**
 
-CARAPACE is an interactive art book about self-protection, solitude, stillness, and companionship, inspired by ZUTOMAYO.
+CARAPACE follows a shell through protection, descent, inner change, and companionship. It begins with the music and a spoken reflection by ACAね of ZUTOMAYO.
 
-Turn the pages. Look closely. Stay awhile. Enter the inner world held by the shell.
+**mc-paraphrase · supplied-mc-summary**
 
-There is no destination you must reach.
+My reading of that MC centres on movement without progress, a boundary that permits meeting, thoughts settling below the surface, and staying in the night to listen.
 
-Layout: intro; paper: #E8E9D8; ink: #183B35
+**author-response · author-response**
+
+The shell is my response to those ideas: one shelter carrying its marks onward, making room for other lives. Here is space to pause and feel what remains, without needing to arrive anywhere.
+
 
 ## P03 · I · ENDLESS MOTION
 
-秒針を / 噛む
+秒針を噛む
 
-This page speaks through image and typography.
-
-Layout: chapter; paper: #B1C5AC; ink: #183B35
+でも壊れない 止まってくれない
+「本当」を知らないまま 進むのさ
 
 ## P04 · I · ENDLESS MOTION
 
-NOW / HERE
+But it will not break. It will not stop.
+I keep moving without knowing what is real.
 
-Turning pages
-is not always moving forward.
+## P05 · 1 · ENDLESS MOTION
 
-Layout: type; paper: #E8E9D8; ink: #183B35
+I keep moving.
+I have barely moved.
 
-## P05 · I · ENDLESS MOTION
+**original · author-response**
 
-I divide each day
-into countless refreshes.
-Each time, I believe
-the next page will be different.
+Why does answering everything leave me in the same place? A message arrives before the last one has settled. My hands move, yet the shell carries the same unfinished thought. Motion can become a way of keeping that thought from asking anything of me.
 
-Layout: stream; paper: #E8E9D8; ink: #183B35
 
-## P06 · I · ENDLESS MOTION
+## P06 · 1 · ENDLESS MOTION
 
-AGAIN
+**original · author-response**
 
-This page speaks through image and typography.
+I begin to notice what collects along the rim: words accepted too quickly, feelings put aside to make room for another signal. The marks remain when the screen goes quiet. Stopping does not erase them; it lets me see what I have been carrying.
 
-Layout: again; paper: #B1C5AC; ink: #183B35; interaction: fade
+I need somewhere a thought can finish without immediately becoming an answer. Perhaps a boundary can hold that space. Before I can turn toward anyone else, I want to hear what is still moving here.
 
-## P07 · II · THE CARAPACE
 
-上辺の / 私自身 / なんだよ
+## P07 · I · ENDLESS MOTION
 
-This page speaks through image and typography.
+生活の偽造 いつも通り 通り過ぎて
+1回言った「わかった。」戻らない
+確信犯でしょ？ 夕食中に泣いた後
+君は笑ってた
+「私もそうだよ。」って 偽りの気持ち合算して
+吐いて 黙って ずっと溜まってく
+このまま奪って 隠して 忘れたい
 
-Layout: chapter; paper: #B9A2CF; ink: #183B35
+## P08 · I · ENDLESS MOTION
 
-## P08 · II · THE CARAPACE
-
-CARAPACE
-
-01 / CARAPACE
-02 / FRACTURE
-03 / INNER CHAMBER
-
-Layout: specimen; paper: #E8E9D8; ink: #183B35
+A counterfeit life passes by, as always.
+Once I said “I understand,” there was no going back.
+You knew what you were doing, didn’t you? After I cried at dinner,
+you were smiling.
+“I feel that way too”—adding up feelings that were not true.
+Letting them out, falling silent, letting them pile up.
+Take it away, hide it, let me forget.
 
 ## P09 · II · THE CARAPACE
 
-Not every silence
-means refusal.
+上辺の私自身なんだよ
 
-Sometimes, I only need
-to hold myself together.
-
-Layout: quiet; paper: #E8E9D8; ink: #183B35
+逃げてるわけじゃ ないんだ
 
 ## P10 · II · THE CARAPACE
 
-Protecting myself
-does not mean keeping you away.
+Even beneath a hard, protective shell,
+the inside trembles softly.
 
-Layout: reveal; paper: #183B35; ink: #E8E9D8; interaction: approach
+## P11 · 2 · THE CARAPACE
 
-## P11 · III · INWARD DESCENT
+A boundary can
+hold us close.
 
-奥底に / 眠る / ルーツ
+**original · author-response**
 
-This page speaks through image and typography.
+How much of myself can I uncover and still remain here? The shell I carried through all those signals has acquired small marks. I used to read its edge as a refusal. Now I wonder whether it gives a meeting somewhere gentle to begin.
 
-Layout: chapter; paper: #183B35; ink: #B9A2CF
+**translation**
 
-## P12 · III · INWARD DESCENT
+It is not that I am running away.
 
-BE / LOW
 
-Some things become visible
-only when we sink below.
+## P12 · 2 · THE CARAPACE
 
-Layout: type; paper: #101713; ink: #B9A2CF
+**original · author-response**
 
-## P13 · III · INWARD DESCENT
+A boundary can soften without disappearing. I can listen through an opening rather than offer everything at once. What I leave covered does not make the feeling false; it gives that feeling time to find a shape I can share.
 
-The things left unsaid
-have grown roots in the deep.
+Inside this shelter, a thought no longer has to defend itself against every arrival. It can settle. I do not need to break the shell to reach you, but I may need to descend within it before I know what I am offering.
 
-Layout: immersive; paper: #101713; ink: #E8E9D8
 
-## P14 · III · INWARD DESCENT
+## P13 · II · THE CARAPACE
 
-I have not disappeared.
-For now, I am simply
-somewhere deeper.
+ただ 心配かけないよう
+顔文字で笑っていよう
+立ち直り方より味方でいたいのさ
 
-Layout: sink; paper: #101713; ink: #E8E9D8; interaction: sink
+## P14 · II · THE CARAPACE
 
-## P15 · IV · INNER THUNDER
+Just so I do not make anyone worry,
+I will keep smiling in emoticons.
+More than showing you how to recover, I want to be on your side.
 
-低血 / ボルト
+## P15 · III · INWARD DESCENT
 
-VOLT
+奥底に眠るルーツ
 
-Layout: chapter; paper: #241d30; ink: #B9A2CF
+僕の奥底に眠るルーツ見せびらかし隊
+とりあえずでいいの生きた証残し隊
 
-## P16 · IV · INNER THUNDER
+## P16 · III · INWARD DESCENT
 
-There is no sun inside.
-Only a small current
-that has not gone out.
+I want to show the roots sleeping deep inside me.
+For now, anything will do—I want to leave proof that I lived.
 
-Layout: quiet; paper: #101713; ink: #B9A2CF
+## P17 · 3 · INWARD DESCENT
 
-## P17 · IV · INNER THUNDER
+Below the surface,
+a thought takes root.
 
-No one heard it.
-That does not mean
-it never happened.
+**original · author-response**
 
-Small things
-can gather strength.
+If I sink below the surface, have I fallen behind? I take the same marked shell with me. Its edge no longer measures my distance from everyone else. Here, it holds a little silence around the thoughts that could not finish above.
 
-Layout: quiet; paper: #101713; ink: #B9A2CF
 
-## P18 · IV · INNER THUNDER
+## P18 · 3 · INWARD DESCENT
 
-THUN / DER
+**original · author-response**
 
-I am not waiting for daylight.
+What settles is not simply what has been lost. An old impression meets a new feeling; a small root follows the fork in the rim. Nothing announces the change. The surface can look still while something beneath it finds another direction.
 
-Layout: thunder; paper: #101713; ink: #B9A2CF; interaction: glow
+I stay without turning the depth into a test. Growth may be uneven, and I cannot promise where it leads. But if life can continue unseen here, perhaps quietness tells me less about its strength than I thought.
 
-## P19 · V · FOSSIL MEMORIES
 
-ろんり / ねす
+## P19 · III · INWARD DESCENT
 
-This page speaks through image and typography.
+鈍くなった感情
+酸っぱい痛みで全身
+染み込みたい
+何かを越えなくても 今日は染まってく
 
-Layout: chapter; paper: #8b9e89; ink: #183B35
+## P20 · III · INWARD DESCENT
 
-## P20 · V · FOSSIL MEMORIES
+Feelings that have grown dull.
+I want a sour ache
+to seep through my whole body.
+Even without overcoming anything, today takes on colour.
 
-A / LONE
+## P21 · IV · INNER THUNDER
 
-I like the night.
-The world stops asking for an answer.
+低血ボルト
 
-Layout: type; paper: #183B35; ink: #B9A2CF
+脳みそ達止められない 操れない僕に
+期待したいんだ
 
-## P21 · V · FOSSIL MEMORIES
+## P22 · IV · INNER THUNDER
 
-Solitude can have warmth.
-No explanation needed.
-Just quietly existing.
+I want to have faith in this self I cannot control,
+whose thoughts will not stop.
 
-Layout: quiet; paper: #E8E9D8; ink: #183B35
+## P23 · 4 · INNER THUNDER
 
-## P22 · V · FOSSIL MEMORIES
+Something in me
+is still sounding.
 
-Someone was here.
-Someone is still here.
-We do not know each other’s names.
+**original · author-response**
 
-Layout: immersive; paper: #101713; ink: #E8E9D8
+What remains alive when nothing on the outside seems to move? The shell keeps its familiar outline. Roots and old impressions lie within it, almost invisible. For a moment, an inner current catches their edges, and I see a world that was already there.
 
-## P23 · EPILOGUE
 
-THE NIGHT CONTINUES
+## P24 · 4 · INNER THUNDER
 
-We can each remain silent,
-and still share the same water.
+**original · author-response**
 
-Layout: quiet; paper: #B1C5AC; ink: #183B35
+The light passes. It has not made me stronger or solved what I could not name. It has only shown that silence was never the whole story. Something continues beneath the surface without needing an audience, a verdict, or a brighter version of myself.
 
-## P24 · EPILOGUE
+One day the shell may be only a trace. For now, I can listen to this uneven life without demanding that it become a declaration. A faint movement inside may help me recognise another faint movement nearby.
 
-Even when we do nothing,
-the world keeps changing.
 
-Stay a little longer,
-if you wish.
+## P25 · IV · INNER THUNDER
 
-Layout: quiet; paper: #E8E9D8; ink: #183B35
+たとえ否定しかしない誰かを
+正義まで押し付ける客観を
+見逃しは出来ないけど
+響かないから
+同調したって中身無くて
+正しさが正しくなれないほど
+簡単に僕らを表せないように
+お口直しを
+
+## P26 · IV · INNER THUNDER
+
+Though I cannot overlook someone who only denies,
+or an objectivity that imposes even its own justice,
+it does not resonate.
+Even agreement can be empty.
+Until being right can no longer be right—
+so that we cannot be described so simply,
+a change of taste.
+
+## P27 · V · FOSSIL MEMORIES
+
+ろんりねす
+
+寂しさが 心地いい
+すぐ 二人ぼっち
+
+## P28 · V · FOSSIL MEMORIES
+
+Loneliness feels comfortable.
+Soon, just the two of us, alone together.
+
+## P29 · 5 · QUIET COMPANIONSHIP
+
+I can stay here
+and listen.
+
+**excerpt**
+
+分かち合える哀愁濃度 こんなに
+
+**translation**
+
+So much melancholy that we can share.
+
+**excerpt**
+
+またいつかはキミに会いたい
+元気でいてください
+
+**translation**
+
+I want to see you again someday.
+Please stay well.
+
+**translation**
+
+If we are going to be bound to the past,
+why not cherish it tenderly?
+
+**excerpt**
+
+散歩へ ゆこうよ
+
+
+## P30 · 5 · QUIET COMPANIONSHIP
+
+**original · author-response**
+
+I notice a leaf impression beside the familiar fork in the shell. A small spiral rests along the rim. These marks are not all mine. Other lives have touched this shelter without asking me to understand them completely.
+
+A faint mark answers another across the space between us. I cannot tell whether its maker is nearby. I can leave room for that uncertainty, as I leave room for your silence.
+
+The night does not have to end for us to meet. I can stay beside what you leave here and listen, carrying my own marks without making them the measure of yours.
+
+
+## P31 · V · FOSSIL MEMORIES
+
+分かち合える哀愁濃度 こんなに
+
+## P32 · V · FOSSIL MEMORIES
+
+I want to see you again someday.
+Please stay well.
+
+## P33 · EPILOGUE
+
+過去に縛られてるくらいなら
+大切に可愛がっていよう？
+
+**translation**
+
+If we are going to be bound to the past,
+why not cherish it tenderly?
+
+
+## P34 · EPILOGUE
+
+Let us go for a walk.
+
+## P35 · TITLE GALLERY
+
+
+
+## P36 · TITLE GALLERY
+
+
 
 ## Back cover · THE NIGHT CONTINUES
 
 CARAPACE
-
-This page speaks through image and typography.
-
-Layout: back; paper: #183B35; ink: #B9A2CF
