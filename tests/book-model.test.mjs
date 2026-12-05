@@ -56,7 +56,7 @@ test('closed-cover endpoints and their stationary underpage share the same movin
 
 test('all original pages retain v1.0 content and order with authorized chapter recoloring and P02 introduction revision',async()=>{
  const {execFileSync}=await import('node:child_process');
- const saved=await transform(execFileSync('git',['show','v1.0:src/content.ts'],{encoding:'utf8'}),{loader:'ts',format:'esm'});
+ const saved=await transform(execFileSync('git',['show','9ab880ceaba8caf3d5b858d2d8fdb3903799c330:src/content.ts'],{encoding:'utf8'}),{loader:'ts',format:'esm'});
  const baseline=await import('data:text/javascript;base64,'+Buffer.from(saved.code).toString('base64'));
  assert.deepEqual(originalPages,baseline.pages);
  const retained=pages.filter(p=>p.originalId);
