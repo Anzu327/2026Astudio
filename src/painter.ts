@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import {themedOriginalPages as originalPages,chapters,closingSongTitles,type Page} from './content';
-import {chapterAssetNames,chapterVisuals,shellPrintAssets} from './chapterVisuals';
+import {themedOriginalPages as originalPages,allPages,chapters,closingSongTitles,type Page} from './content';
+import {chapterVisuals} from './chapterVisuals';
 import {paintEditorial,type EditorialPage} from './editorialPainter';
 import {reservePaper,type InkSpace} from './printSpace';
 import {paintCover} from './coverPainter';
@@ -12,9 +12,21 @@ export type PaintState={time:number; approach:number; reduced:boolean; nameMorph
 type Assets=Record<string,HTMLImageElement>;
 export async function loadAssets(){
  const assets:Assets={};
- await Promise.all(['shell','roots','fossils','motion','abyss','garden','seabed','companion-halftone','gusare-jacket','cover-forest-front','cover-forest-back',...chapterAssetNames,...shellPrintAssets].map(async name=>{const img=new Image();img.src=assetUrl(`${name}.${name==='gusare-jacket'?'jpg':'png'}`);await img.decode();assets[name]=img;}));
+ const [motion,shelter,roots,thunder,companions]=chapterVisuals;
+ const images=new Set([
+  'cover-forest-front','cover-forest-back','shell','companion-halftone','gusare-jacket',
+  'shell-orbit','shell-current','shell-contact','fossil-response',
+  motion.separatorAsset,motion.backgroundAsset!,shelter.openingAsset!,roots.openingAsset!,
+  thunder.openingAsset!,thunder.asset,companions.separatorAsset,
+ ]);
+ for(const page of allPages){
+  if(page.layout==='chapter'&&page.chapterNumber)images.add(chapterVisuals[page.chapterNumber-1].separatorAsset);
+ }
  const definitions=[['Bodoni','bodoni.ttf'],['Cormorant','cormorant.ttf'],['Paper','paper.woff2'],['Noto Serif JP','noto-jp.ttf'],['Kaisei','kaisei.ttf'],['Shippori','shippori.ttf'],['Zen Old','zen-old.ttf'],['Noto Sans JP','noto-sans-jp.ttf']];
- await Promise.all(definitions.map(async ([name,file])=>{const f=new FontFace(name,`url('${assetUrl(file)}')`);await f.load();document.fonts.add(f);}));
+ await Promise.all([
+  ...definitions.map(async ([name,file])=>{const f=new FontFace(name,`url('${assetUrl(file)}')`);await f.load();document.fonts.add(f);}),
+  ...[...images].map(async name=>{const img=new Image();img.src=assetUrl(`${name}.${name==='gusare-jacket'?'jpg':'png'}`);await img.decode();assets[name]=img;}),
+ ]);
  await document.fonts.ready;return assets;
 }
 let outline='#183b35';

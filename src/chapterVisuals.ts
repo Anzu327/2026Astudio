@@ -34,9 +34,6 @@ export const chapterVisuals:ChapterVisual[] = [
   response:{bg:'#294a5b',ink:'#e7eef0',accent:'#c2b9d9'}}
 ];
 
-export const shellPrintAssets=['shell-orbit','shell-boundary','shell-descent','shell-current','shell-contact','fossil-response'];
-export const chapterAssetNames=chapterVisuals.flatMap(v=>[v.asset,v.separatorAsset,...(v.backgroundAsset?[v.backgroundAsset]:[]),...(v.openingAsset?[v.openingAsset]:[])]);
-
 export function originalChapterVisual(id:number){
  if(id<3||id>22)return undefined;
  const visual=chapterVisuals[Math.floor((id-3)/4)];
