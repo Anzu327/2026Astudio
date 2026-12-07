@@ -47,6 +47,8 @@ export function createHandCameraDebug(controls: {
   editRedCorners: (editing: boolean) => void;
   saveRedCorners: (points: Point[]) => boolean;
   onVisibilityChange?: (visible: boolean) => void;
+  changeExhibitionEnabled?: (enabled: boolean) => void;
+  startExhibitionPreview?: () => void;
 }) {
   const panel = document.createElement('aside');
   panel.className = 'hand-camera-debug';
@@ -159,7 +161,27 @@ export function createHandCameraDebug(controls: {
     redTools.append(label);
   }
   calibration.append(method, help, actions, reverseLabel, redTools, cornerHint);
-  panel.append(buttons, device, canvas, caption, calibration);
+
+  const exhibitBox = document.createElement('div');
+  exhibitBox.className = 'exhibit-tools';
+  const exhibitToggleLabel = document.createElement('label');
+  const exhibitToggle = document.createElement('input');
+  exhibitToggle.type = 'checkbox';
+  exhibitToggle.checked = true;
+  exhibitToggle.addEventListener('change', () => controls.changeExhibitionEnabled?.(exhibitToggle.checked));
+  exhibitToggleLabel.append(exhibitToggle, ' 展览无人自动翻书（内页 2 分钟）');
+  const exhibitRow = document.createElement('div');
+  exhibitRow.className = 'camera-buttons';
+  const exhibitTest = button('立即预览翻书', () => {
+    hide();
+    controls.startExhibitionPreview?.();
+  });
+  exhibitRow.append(exhibitTest);
+  const exhibitStatus = document.createElement('p');
+  exhibitStatus.className = 'exhibit-status';
+  exhibitBox.append(exhibitToggleLabel, exhibitRow, exhibitStatus);
+
+  panel.append(buttons, device, canvas, caption, calibration, exhibitBox);
 
   let presses = 0, firstPress = 0;
   let status = '等待摄像头';
@@ -295,6 +317,16 @@ export function createHandCameraDebug(controls: {
       controls.onVisibilityChange?.(false);
     }
   }
+  function hide() {
+    if (panel.hidden) return;
+    panel.hidden = true;
+    lastGesture = undefined;
+    clearFrozen();
+    hasFrame = false;
+    context?.clearRect(0, 0, canvas.width, canvas.height);
+    panel.remove();
+    controls.onVisibilityChange?.(false);
+  }
   function show() {
     if (!panel.hidden) return;
     panel.hidden = false;
@@ -308,6 +340,12 @@ export function createHandCameraDebug(controls: {
   return {
     get visible() {return !panel.hidden;},
     show,
+    hide,
+    setExhibitionInfo(enabled: boolean, statusText: string) {
+      exhibitToggle.checked = enabled;
+      exhibitTest.disabled = mode === 'paper';
+      if (exhibitStatus.textContent !== statusText) exhibitStatus.textContent = statusText;
+    },
     finishRedCalibration(success: boolean) {
       if (!draft) return;
       if (success) finishRedEdit();

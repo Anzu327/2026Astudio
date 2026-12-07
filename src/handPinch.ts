@@ -131,28 +131,46 @@ function measurePinch(points: Point[] | undefined, aspect: number, minimumPalm: 
   // and motion blur never cause erratic horizontal spikes or false reverse locks.
   const x = tipX + (palmCenterX - tipX) * .55;
   const y = (thumb.y + index.y) / 2;
+  const mcpY = (points[5].y + points[9].y + points[13].y + points[17].y) / 4;
+  const palmY = (points[0].y + points[5].y + points[9].y + points[13].y + points[17].y) / 5;
+  // Positive when knuckles/fingers rise above the wrist; negative when hanging downward.
+  const upward = (points[0].y - mcpY) / (aspect * palm);
   const fist = isClosedFist(points, distance2D);
-  if (Number.isFinite(gap) && Number.isFinite(x) && Number.isFinite(y)) return {x, y, gap, palm, fist};
+  if (Number.isFinite(gap) && Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(upward)) {
+    return {x, y, palmY, upward, gap, palm, fist};
+  }
+}
+
+function isRestingHand(pose: {palmY: number; upward: number}): boolean {
+  // Ignore hands hanging downward at the user's side or resting low near the bottom edge.
+  if (pose.upward < -0.25) return true;
+  if (pose.palmY > 0.76 && pose.upward < 0.28) return true;
+  return false;
 }
 
 export function createPinchHandSelector() {
   let tracked: {x: number; y: number; side?: string; time: number} | undefined;
+  let switched = false;
 
   return {
+    get switched() {return switched;},
     reset() {
       tracked = undefined;
+      switched = false;
     },
     select(candidates: HandCandidate[], aspect: number, time: number, locked: boolean): HandCandidate | undefined {
+      switched = false;
       if (!candidates.length) {
         if (tracked && time - tracked.time >= PINCH_LOSS_MS) tracked = undefined;
         return;
       }
-      const scored = candidates
+      const measured = candidates
         .map(candidate => {
           const pose = measurePinch(candidate.points, aspect, .027);
           return pose ? {candidate, pose} : undefined;
         })
         .filter((item): item is {candidate: HandCandidate; pose: NonNullable<ReturnType<typeof measurePinch>>} => !!item);
+      const scored = locked ? measured : measured.filter(item => !isRestingHand(item.pose));
       if (!scored.length) {
         if (tracked && time - tracked.time >= PINCH_LOSS_MS) tracked = undefined;
         return;
@@ -170,17 +188,25 @@ export function createPinchHandSelector() {
           });
         } else {
           const score = (item: typeof scored[number]) => {
-            const pinchingBonus = !item.pose.fist && item.pose.gap <= CLOSE_RATIO * 1.15 ? 2.0 : 0;
-            const nearPinchBonus = !item.pose.fist && item.pose.gap <= OPEN_RATIO ? .45 : 0;
+            const raised = item.pose.upward >= 0.05 && item.pose.palmY <= 0.76;
+            const pinchingBonus = raised && !item.pose.fist && item.pose.gap <= CLOSE_RATIO * 1.15 ? 0.90 : 0;
+            const nearPinchBonus = raised && !item.pose.fist && item.pose.gap <= OPEN_RATIO ? 0.20 : 0;
+            const elevation = (1 - item.pose.palmY) * 1.8;
+            const orientation = Math.max(-0.5, Math.min(1, item.pose.upward)) * 0.9;
             const continuity = tracked && time - tracked.time < PINCH_LOSS_MS
-              ? Math.max(0, .35 - Math.hypot(item.pose.x - tracked.x, (item.pose.y - tracked.y) / aspect))
+              ? Math.max(0, .30 - Math.hypot(item.pose.x - tracked.x, (item.pose.y - tracked.y) / aspect))
               : 0;
-            return pinchingBonus + nearPinchBonus + item.pose.palm * 2.5 + continuity;
+            return pinchingBonus + nearPinchBonus + elevation + orientation + item.pose.palm * 2.5 + continuity;
           };
           chosen = scored.reduce((best, item) => score(item) > score(best) ? item : best);
         }
       }
 
+      if (tracked && time - tracked.time < PINCH_LOSS_MS) {
+        const differentSide = Boolean(tracked.side && chosen.candidate.side && tracked.side !== chosen.candidate.side);
+        const jumpDist = Math.hypot(chosen.pose.x - tracked.x, (chosen.pose.y - tracked.y) / aspect);
+        switched = differentSide || jumpDist > .24;
+      }
       tracked = {x: chosen.pose.x, y: chosen.pose.y, side: chosen.candidate.side, time};
       return chosen.candidate;
     },

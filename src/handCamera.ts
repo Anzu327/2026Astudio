@@ -3,6 +3,7 @@ import HandWorker from './handCamera.worker?worker&inline';
 import {HAND_PINCH_LOSS_MS, PINCH_LOSS_MS, pinchDragDirection, pinchDragProgress, type PinchEvent} from './handPinch';
 import {createHandCameraDebug, type CameraMode, type PaperMethod} from './handCameraDebug';
 import {createHandViewfinder, type ViewfinderDragInfo} from './handViewfinder';
+import type {ExhibitionPhase} from './exhibitionMode';
 import {calibratePageGeometry, createPhysicalPageTracker, type Marker, type MarkerPair, type PageTurnEvent} from './physicalPage';
 
 import type {createPageSurfaceTracker} from './pageSurface';
@@ -28,9 +29,24 @@ type CameraControls = {
   canPinch: () => boolean;
   onPaper: (event: PageTurnEvent, time: number, animateLanding?: boolean) => void;
   canPaper: () => boolean;
+  onHandPresence?: (present: boolean, time: number) => void;
+  onModeChange?: (mode: CameraMode) => void;
+  onDebugVisibilityChange?: (visible: boolean) => void;
+  onExhibitionToggle?: (enabled: boolean) => void;
+  onExhibitionTestPreview?: () => void;
 };
 
-export function startHandCamera({onSwipe, onRedCornerTurn, onPinch, canSwipe, canPinch, onPaper, canPaper}: CameraControls) {
+export type HandCameraHandle = {
+  stop: () => void;
+  setExhibitionPhase: (phase: ExhibitionPhase) => void;
+  setSpread: (index: number, totalSpreads: number) => void;
+  setExhibitionInfo: (enabled: boolean, statusText: string) => void;
+};
+
+export function startHandCamera({
+  onSwipe, onRedCornerTurn, onPinch, canSwipe, canPinch, onPaper, canPaper,
+  onHandPresence, onModeChange, onDebugVisibilityChange, onExhibitionToggle, onExhibitionTestPreview,
+}: CameraControls): HandCameraHandle {
   const video = document.createElement('video');
   video.muted = true;
   video.playsInline = true;
@@ -78,6 +94,7 @@ export function startHandCamera({onSwipe, onRedCornerTurn, onPinch, canSwipe, ca
       mode = next;
       debug.setMode(next);
       viewfinder.setMode(next);
+      onModeChange?.(next);
       restartMode();
     },
     changePaperMethod(next) {
@@ -148,11 +165,19 @@ export function startHandCamera({onSwipe, onRedCornerTurn, onPinch, canSwipe, ca
     resetCalibration,
     onVisibilityChange(visible) {
       viewfinder.setDebugOpen(visible);
+      onDebugVisibilityChange?.(visible);
+    },
+    changeExhibitionEnabled(enabled) {
+      onExhibitionToggle?.(enabled);
+    },
+    startExhibitionPreview() {
+      onExhibitionTestPreview?.();
     },
   });
   debug.setPaperMethod(paperMethod);
   debug.setMode(mode);
   viewfinder.setMode(mode);
+  onModeChange?.(mode);
   const supported = isSecureContext && typeof navigator.mediaDevices?.getUserMedia === 'function' &&
     typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap === 'function';
 
@@ -546,6 +571,9 @@ export function startHandCamera({onSwipe, onRedCornerTurn, onPinch, canSwipe, ca
           }
         }
       }
+      if (data.type === 'frame' && mode === 'hand') {
+        onHandPresence?.(!!(data.hand && data.hand.length >= 21), data.time ?? performance.now());
+      }
       if (data.type === 'frame' && (data.hand || data.pinching || data.grip || data.direction)) {
         lastHandSeenAt = performance.now();
       }
@@ -688,13 +716,24 @@ export function startHandCamera({onSwipe, onRedCornerTurn, onPinch, canSwipe, ca
   if (startWithRedCorners && usesBrowserRedCorners()) debug.show();
   void start();
 
-  return () => {
-    destroyed = true;
-    document.removeEventListener('visibilitychange', visibility);
-    window.removeEventListener('pagehide', hide);
-    window.removeEventListener('pageshow', show);
-    pause();
-    debug.destroy();
-    viewfinder.destroy();
+  return {
+    stop() {
+      destroyed = true;
+      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('pagehide', hide);
+      window.removeEventListener('pageshow', show);
+      pause();
+      debug.destroy();
+      viewfinder.destroy();
+    },
+    setExhibitionPhase(phase) {
+      viewfinder.setExhibitionPhase(phase);
+    },
+    setSpread(index, totalSpreads) {
+      viewfinder.setSpread(index, totalSpreads);
+    },
+    setExhibitionInfo(enabled, statusText) {
+      debug.setExhibitionInfo(enabled, statusText);
+    },
   };
 }

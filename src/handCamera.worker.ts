@@ -248,6 +248,10 @@ scope.onmessage = async ({data}) => {
         handPage.resetHand();
       }
       const selectedPinchHand = handTrack ? undefined : pinchHandSelector.select(candidates, aspect, data.time, pinch.pinching);
+      if (!handTrack && pinchHandSelector.switched && !pinch.pinching) {
+        pinch.reset();
+        swipe.reset();
+      }
       const hand = handTrack ? selection?.hand?.points : selectedPinchHand?.points;
       const otherHands = landmarks.filter(points => points !== hand);
       if (bookFrame && !wasFollowing) paperEvidence.observeRest(bookFrame, bookRegion, hand ?? [], otherHands);

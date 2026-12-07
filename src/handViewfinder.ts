@@ -1,8 +1,9 @@
 import {PAGE_HEIGHT, PAGE_WIDTH} from './paperGeometry';
+import type {ExhibitionPhase} from './exhibitionMode';
 
 type Landmark = {x: number; y: number};
 
-export type ViewfinderState = 'idle' | 'ready' | 'warn' | 'pinch' | 'drag' | 'commit';
+export type ViewfinderState = 'idle' | 'ready' | 'warn' | 'pinch' | 'drag' | 'commit' | 'preview' | 'returning';
 
 export type ViewfinderDragInfo = {
   anchorX: number;
@@ -131,11 +132,22 @@ export function createHandViewfinder() {
   glare.className = 'hand-viewfinder__glare';
   glare.setAttribute('aria-hidden', 'true');
 
-  // Tiny vintage OSD channel tag inside top-left of screen
-  const osd = document.createElement('span');
+  // Vintage CRT broadcast OSD: channel + live transport mode (top-left) & spread counter (top-right)
+  const osd = document.createElement('div');
   osd.className = 'hand-viewfinder__osd';
   osd.setAttribute('aria-hidden', 'true');
-  osd.textContent = 'AV·01';
+  const osdCh = document.createElement('span');
+  osdCh.className = 'hand-viewfinder__osd-ch';
+  osdCh.textContent = 'AV·01';
+  const osdMode = document.createElement('span');
+  osdMode.className = 'hand-viewfinder__osd-mode';
+  osdMode.textContent = '● LIVE';
+  osd.append(osdCh, osdMode);
+
+  const osdPage = document.createElement('span');
+  osdPage.className = 'hand-viewfinder__osd-page';
+  osdPage.setAttribute('aria-hidden', 'true');
+  osdPage.textContent = 'CVR';
 
   const minimizeBtn = document.createElement('button');
   minimizeBtn.type = 'button';
@@ -144,7 +156,7 @@ export function createHandViewfinder() {
   minimizeBtn.title = 'Minimize monitor';
   minimizeBtn.innerHTML = '<svg width="9" height="9" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M2 5h6" stroke="currentColor" stroke-width="1.35" stroke-linecap="square"/></svg>';
 
-  screen.append(canvas, glass, glare, osd, minimizeBtn);
+  screen.append(canvas, glass, glare, osd, osdPage, minimizeBtn);
   bezel.append(screen);
 
   // Phosphor drag-progress meter tucked directly beneath the tube
@@ -155,7 +167,7 @@ export function createHandViewfinder() {
   progressFill.className = 'hand-viewfinder__progress-fill';
   progressTrack.append(progressFill);
 
-  // Vintage TV lower control deck: recessed jewel LED + English status + tactile micro-dial & speaker vents
+  // Vintage TV lower control deck: recessed smoked-glass VFD readout + tactile micro-dial & speaker vents
   const chin = document.createElement('div');
   chin.className = 'hand-viewfinder__chin';
 
@@ -217,6 +229,21 @@ export function createHandViewfinder() {
   let dimTimer = 0;
   let currentLabel = 'RAISE HAND';
   let currentState: ViewfinderState = 'idle';
+  let exhibitionPhase: ExhibitionPhase = 'active';
+  let currentOsdMode = '● LIVE';
+
+  function syncOsdMode() {
+    const next = exhibitionPhase === 'preview'
+      ? 'AUTO ▶'
+      : exhibitionPhase === 'returning'
+        ? 'REW ◀◀'
+        : '● LIVE';
+    if (currentOsdMode !== next) {
+      currentOsdMode = next;
+      osdMode.textContent = next;
+    }
+    root.dataset.exhibit = exhibitionPhase;
+  }
 
   function updateLayoutSize() {
     const width = computeMaxBookSafeWidth(window.innerWidth, window.innerHeight);
@@ -245,7 +272,7 @@ export function createHandViewfinder() {
   }
 
   function updateDim(now = performance.now()) {
-    const shouldDim = !hovered && currentState === 'idle' && (now - lastHandAt >= DIM_DELAY_MS);
+    const shouldDim = !hovered && exhibitionPhase === 'active' && currentState === 'idle' && (now - lastHandAt >= DIM_DELAY_MS);
     root.dataset.dim = shouldDim ? 'true' : 'false';
   }
 
@@ -351,11 +378,15 @@ export function createHandViewfinder() {
       ? 'rgba(166, 240, 209, 0.78)'
       : state === 'pinch' || state === 'drag'
         ? 'rgba(255, 226, 160, 0.76)'
-        : state === 'warn'
-          ? 'rgba(229, 169, 137, 0.72)'
-          : state === 'ready'
-            ? 'rgba(185, 162, 207, 0.68)'
-            : 'rgba(185, 162, 207, 0.30)';
+        : state === 'returning'
+          ? 'rgba(166, 240, 209, 0.72)'
+          : state === 'preview'
+            ? 'rgba(185, 162, 207, 0.56)'
+            : state === 'warn'
+              ? 'rgba(229, 169, 137, 0.72)'
+              : state === 'ready'
+                ? 'rgba(185, 162, 207, 0.68)'
+                : 'rgba(185, 162, 207, 0.30)';
     ctx.lineWidth = 1.25;
     ctx.beginPath();
     // Top-left (offset below AV·01)
@@ -507,6 +538,31 @@ export function createHandViewfinder() {
       debugOpen = open;
       syncVisibility();
     },
+    setExhibitionPhase(phase: ExhibitionPhase) {
+      if (exhibitionPhase === phase) return;
+      exhibitionPhase = phase;
+      syncOsdMode();
+      if (phase === 'returning') {
+        setStatus('returning', 'TO COVER ◀◀', 1);
+      } else if (phase === 'preview') {
+        setStatus('preview', 'RAISE HAND', 0);
+      } else if (currentState === 'preview' || currentState === 'returning') {
+        setStatus('idle', 'RAISE HAND', 0);
+      }
+      updateDim();
+      if (phase === 'active') scheduleDimCheck();
+    },
+    setSpread(index: number, totalSpreads: number) {
+      let text = 'CVR';
+      if (index >= totalSpreads) {
+        text = 'END';
+      } else if (index > 0) {
+        const leftPage = String((index - 1) * 2 + 1).padStart(2, '0');
+        const rightPage = String((index - 1) * 2 + 2).padStart(2, '0');
+        text = `${leftPage}·${rightPage}`;
+      }
+      if (osdPage.textContent !== text) osdPage.textContent = text;
+    },
     update(frame: ViewfinderFrame) {
       if (!shouldShow()) return;
       const {hand, pinching, drag, swipeDirection, time} = frame;
@@ -523,7 +579,15 @@ export function createHandViewfinder() {
       let nextLabel = 'RAISE HAND';
       let progress = 0;
 
-      if (swipeFlash && time < swipeFlash.until) {
+      if (exhibitionPhase === 'returning') {
+        nextState = 'returning';
+        nextLabel = 'TO COVER ◀◀';
+        progress = 1;
+      } else if (exhibitionPhase === 'preview') {
+        nextState = 'preview';
+        nextLabel = hand && hand.length >= 21 ? 'WAKING…' : 'RAISE HAND';
+        progress = hand && hand.length >= 21 ? 0.55 : 0;
+      } else if (swipeFlash && time < swipeFlash.until) {
         lastHandAt = time;
         nextState = 'commit';
         nextLabel = swipeFlash.dir > 0 ? 'NEXT →' : '← PREV';
@@ -536,24 +600,24 @@ export function createHandViewfinder() {
             progress = drag.progress;
             if (drag.readyToCommit) {
               nextState = 'commit';
-              nextLabel = drag.direction > 0 ? 'RELEASE →' : '← RELEASE';
+              nextLabel = drag.direction > 0 ? 'RELEASE ↵' : '↵ RELEASE';
             } else {
               nextState = 'drag';
-              nextLabel = drag.direction > 0 ? 'DRAG NEXT →' : '← DRAG PREV';
+              nextLabel = drag.direction > 0 ? 'NEXT →' : '← PREV';
             }
           } else {
             nextState = 'pinch';
-            nextLabel = 'DRAG ‹ ›';
+            nextLabel = 'SLIDE ‹ ›';
           }
         } else if (isClosedFist(hand, aspect)) {
           nextState = 'warn';
-          nextLabel = 'OPEN & PINCH';
+          nextLabel = 'OPEN PALM';
         } else if (isNearEdge(hand)) {
           nextState = 'warn';
           nextLabel = 'CENTER HAND';
         } else {
           nextState = 'ready';
-          nextLabel = 'PINCH TO TURN';
+          nextLabel = 'PINCH · TURN';
         }
       } else if (collapsed && pinching) {
         lastHandAt = time;

@@ -281,6 +281,53 @@ test('multi-hand selector prefers actively pinching hand and stays locked during
   assert.equal(selector.select([bystanderPinch, activeMoved], aspect, 33, true)?.side, 'Right');
 });
 
+test('selector ignores standing hanging/low resting hands and prefers a raised hand over a low relaxed hand', () => {
+  const hangingHand = (x = .35, gap = .18, y = .72) => {
+    const pts = Array.from({length: 21}, () => ({x: 1 - x, y}));
+    // Wrist above knuckles (hand hanging downward while standing).
+    pts[0].y = y - .16;
+    pts[4].x -= .06 * gap;
+    pts[8].x += .06 * gap;
+    return pts;
+  };
+  const lowSidewaysHand = (x = .30, gap = .18, y = .82) => {
+    const pts = Array.from({length: 21}, () => ({x: 1 - x, y}));
+    // Resting horizontally near bottom edge.
+    pts[0].x = (1 - x) - .12;
+    pts[0].y = y + .01;
+    pts[4].x -= .06 * gap;
+    pts[8].x += .06 * gap;
+    return pts;
+  };
+  const selector = createPinchHandSelector();
+  // Standing with both hands hanging or resting low should not detect any active hand.
+  assert.equal(selector.select([{points: hangingHand(.30, .15, .70), side: 'Left'}], aspect, 0, false), undefined);
+  assert.equal(selector.select([{points: lowSidewaysHand(.70, .15, .82), side: 'Right'}], aspect, 33, false), undefined);
+
+  // Raising one open hand while the other hangs downward selects the raised hand immediately.
+  const raisedOpen = {points: hand(.68, .75, .42), side: 'Right'};
+  const hanging = {points: hangingHand(.28, .15, .72), side: 'Left'};
+  assert.equal(selector.select([hanging, raisedOpen], aspect, 66, false)?.side, 'Right');
+
+  // Even when a lower relaxed hand is above the bottom cutoff and has fingers close together,
+  // a clearly raised upright hand wins and reports switched=true when taking over.
+  const lowerRelaxed = {
+    points: (() => {
+      const pts = Array.from({length: 21}, () => ({x: .72, y: .70}));
+      pts[0].x = .60;
+      pts[0].y = .70;
+      pts[4].x -= .01;
+      pts[8].x += .01;
+      return pts;
+    })(),
+    side: 'Left',
+  };
+  const selector2 = createPinchHandSelector();
+  assert.equal(selector2.select([lowerRelaxed], aspect, 0, false)?.side, 'Left');
+  assert.equal(selector2.select([lowerRelaxed, raisedOpen], aspect, 33, false)?.side, 'Right');
+  assert.equal(selector2.switched, true);
+});
+
 
 test('physical page accepts a loose pinch while isolated gestures retain their threshold', () => {
   const regular = createHandPinch();
