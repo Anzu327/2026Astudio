@@ -22,9 +22,9 @@ test('grab needs two stable frames with hysteresis and release keeps moving on t
   const pinch = createHandPinch();
   const sample = (time, gap) => pinch.sample(hand(.5, gap), time, aspect, true);
   // Partially closed fingers (not fully pinched) must not trigger grab.
-  assert.equal(sample(0, .34), undefined);
-  assert.equal(sample(33, .34), undefined);
-  assert.equal(sample(66, .34), undefined);
+  assert.equal(sample(0, .44), undefined);
+  assert.equal(sample(33, .44), undefined);
+  assert.equal(sample(66, .44), undefined);
   // Full pinch triggers promptly after two consecutive stable frames even from wide open.
   assert.equal(sample(99, .65), undefined);
   assert.equal(sample(132, .20), undefined);
@@ -33,7 +33,7 @@ test('grab needs two stable frames with hysteresis and release keeps moving on t
   assert.equal(grab?.x, .5);
   assert.equal(grab?.y, .5);
   // Slight jitter within hysteresis band stays held.
-  assert.equal(sample(198, .36)?.kind, 'move');
+  assert.equal(sample(198, .44)?.kind, 'move');
   // Single open-threshold frame keeps emitting move (flagged opening) instead of freezing.
   const opening = sample(231, .58);
   assert.equal(opening?.kind, 'move');
@@ -58,14 +58,14 @@ test('both mirrored directions can stop halfway, pull back and reach the full tu
       for (let i = 0; i < 16; i++) event = sample(x);
       return event.x - start.x;
     };
-    assert.equal(pinchDragDirection(travel(.5 - dir * .018)), undefined);
-    const mid = travel(.5 - dir * .17);
+    assert.equal(pinchDragDirection(travel(.5 - dir * .014)), undefined);
+    const mid = travel(.5 - dir * .098);
     assert.equal(pinchDragDirection(mid), dir);
-    assert.ok(Math.abs(pinchDragProgress(mid, dir) - .5) < .03);
-    assert.ok(Math.abs(travel(.5 - dir * .17) - mid) < .002);
+    assert.ok(Math.abs(pinchDragProgress(mid, dir) - .5) < .04);
+    assert.ok(Math.abs(travel(.5 - dir * .098) - mid) < .002);
     assert.equal(pinchDragProgress(travel(.5), dir), 0);
-    travel(.5 - dir * .18);
-    assert.equal(pinchDragProgress(travel(.5 - dir * .36), dir), 1);
+    travel(.5 - dir * .11);
+    assert.equal(pinchDragProgress(travel(.5 - dir * .20), dir), 1);
   }
 });
 
@@ -91,8 +91,8 @@ test('a pinch started while the book is busy requires reopening before it can gr
   assert.equal(sample(35, .18), undefined);
   assert.equal(sample(70, .18), undefined);
   assert.equal(sample(105, .18), undefined);
-  sample(140, .48);
-  sample(175, .48);
+  sample(140, .54);
+  sample(175, .54);
   assert.equal(sample(210, .18), undefined);
   assert.equal(sample(245, .18).kind, 'grab');
 });
@@ -155,22 +155,43 @@ test('camera-facing pinch tolerates monocular Z jitter, captures pre-grab motion
   assert.equal(grab?.anchorX, .60);
   assert.equal(grab?.x, .56);
   // Fast leftward swipe with slight motion-blur gap widening stays held instead of dropping mid-turn.
-  const fastMove1 = pinch.sample(jitter(.50, .40), 66, aspect, true);
+  const fastMove1 = pinch.sample(jitter(.50, .50), 66, aspect, true);
   assert.equal(fastMove1?.kind, 'move');
-  const fastMove2 = pinch.sample(jitter(.44, .40), 99, aspect, true);
+  const fastMove2 = pinch.sample(jitter(.44, .50), 99, aspect, true);
   assert.equal(fastMove2?.kind, 'move');
   // Fast drag across a 160ms dropped-frame gap (travel > 0.28) continues smoothly instead of deadlocking.
   const afterDrop = pinch.sample(jitter(.12, .20), 259, aspect, true);
   assert.equal(afterDrop?.kind, 'move');
-  // Moderate finger separation releases cleanly in 2 frames instead of staying stuck in pinching.
-  assert.equal(pinch.sample(jitter(.12, .40), 292, aspect, true)?.kind, 'move');
-  assert.equal(pinch.sample(jitter(.12, .40), 325, aspect, true)?.kind, 'release');
+  // Clear finger separation releases cleanly in 2 frames instead of staying stuck in pinching.
+  assert.equal(pinch.sample(jitter(.12, .56), 292, aspect, true)?.kind, 'move');
+  assert.equal(pinch.sample(jitter(.12, .56), 325, aspect, true)?.kind, 'release');
 });
 
-test('open-palm swipe turns in both directions and rejects return stroke until lowered', () => {
+test('standing-distance small palm grabs reliably and reaches full turn with compact movement', () => {
+  const pinch = createHandPinch();
+  const farHand = (x, gap = .38) => {
+    const pts = Array.from({length: 21}, () => ({x: 1 - x, y: .5}));
+    // Standing ~2m away: palm height ~0.08 -> palm ~0.06 in 4:3
+    pts[0].y += .08;
+    const halfGap = .03 * gap;
+    pts[4].x -= halfGap;
+    pts[8].x += halfGap;
+    return pts;
+  };
+  assert.equal(pinch.sample(farHand(.55, .38), 0, aspect, true), undefined);
+  const grab = pinch.sample(farHand(.55, .38), 33, aspect, true);
+  assert.equal(grab?.kind, 'grab');
+  assert.ok(grab && grab.palm < .08);
+  // Compact 0.095 leftward sweep at standing distance reaches full progress.
+  assert.equal(pinchDragDirection(-.095, 0, grab.palm), 1);
+  assert.equal(pinchDragProgress(-.095, 1, grab.palm), 1);
+});
+
+test('hand motion strictly assists pinch-intent flicks, disables open-palm waves, and blocks return strokes', () => {
   const openPalm = x => {
     const pts = Array.from({length: 21}, () => ({x: 1 - x, y: .55}));
     pts[0] = {x: 1 - x, y: .72};
+    pts[4] = {x: 1 - x - .10, y: .54};
     for (const [idx, base] of [5, 9, 13, 17].entries()) {
       const ox = (idx - 1.5) * .025;
       pts[base] = {x: 1 - x + ox, y: .56};
@@ -180,24 +201,7 @@ test('open-palm swipe turns in both directions and rejects return stroke until l
     }
     return pts;
   };
-  const swipe = createHandSwipe();
-  // Leftward wave advances (+1)
-  assert.equal(swipe.sample(openPalm(.70), 0, aspect, true), undefined);
-  assert.equal(swipe.sample(openPalm(.63), 40, aspect, true), undefined);
-  assert.equal(swipe.sample(openPalm(.48), 80, aspect, true), 1);
-  // Immediate return stroke is rejected while hand remains raised
-  assert.equal(swipe.sample(openPalm(.60), 120, aspect, true), undefined);
-  assert.equal(swipe.sample(openPalm(.74), 160, aspect, true), undefined);
-  // Lowering hand for >= 250ms unlocks next swipe
-  assert.equal(swipe.sample(undefined, 200, aspect, true), undefined);
-  assert.equal(swipe.sample(undefined, 460, aspect, true), undefined);
-  // Rightward wave goes back (-1)
-  assert.equal(swipe.sample(openPalm(.30), 500, aspect, true), undefined);
-  assert.equal(swipe.sample(openPalm(.37), 540, aspect, true), undefined);
-  assert.equal(swipe.sample(openPalm(.54), 580, aspect, true), -1);
-
-  // Loose-pinch horizontal flick (other fingers softly curled, not a fist) also triggers swipe
-  const loosePinchHand = x => {
+  const pinchFlickHand = x => {
     const pts = hand(x, .34, .52);
     pts[5] = {x: 1 - x, y: .52};
     pts[6] = {x: 1 - x, y: .44};
@@ -210,19 +214,48 @@ test('open-palm swipe turns in both directions and rejects return stroke until l
     }
     return pts;
   };
-  assert.equal(swipe.sample(undefined, 620, aspect, true), undefined);
-  assert.equal(swipe.sample(undefined, 880, aspect, true), undefined);
-  assert.equal(swipe.sample(loosePinchHand(.70), 900, aspect, true), undefined);
-  assert.equal(swipe.sample(loosePinchHand(.62), 940, aspect, true), undefined);
-  assert.equal(swipe.sample(loosePinchHand(.46), 980, aspect, true), 1);
 
-  // Post-pinch return suppression blocks immediate reverse sweep without blocking same-direction
+  const swipe = createHandSwipe();
+  // Independent open-palm waves are completely disabled.
+  assert.equal(swipe.sample(openPalm(.72), 0, aspect, true), undefined);
+  assert.equal(swipe.sample(openPalm(.60), 40, aspect, true), undefined);
+  assert.equal(swipe.sample(openPalm(.42), 80, aspect, true), undefined);
+
+  // Pinch-intent leftward flick assists turning forward (+1).
+  assert.equal(swipe.sample(pinchFlickHand(.70), 200, aspect, true), undefined);
+  assert.equal(swipe.sample(pinchFlickHand(.62), 240, aspect, true), undefined);
+  assert.equal(swipe.sample(pinchFlickHand(.48), 280, aspect, true), 1);
+
+  // Immediate return stroke is rejected while hand remains raised.
+  assert.equal(swipe.sample(pinchFlickHand(.60), 320, aspect, true), undefined);
+  assert.equal(swipe.sample(pinchFlickHand(.74), 360, aspect, true), undefined);
+
+  // Lowering hand for >= 280ms unlocks next pinch-intent assist flick.
+  assert.equal(swipe.sample(undefined, 400, aspect, true), undefined);
+  assert.equal(swipe.sample(undefined, 700, aspect, true), undefined);
+
+  // Deliberate rightward pinch-intent flick turns backward (-1).
+  assert.equal(swipe.sample(pinchFlickHand(.30), 740, aspect, true), undefined);
+  assert.equal(swipe.sample(pinchFlickHand(.38), 780, aspect, true), undefined);
+  assert.equal(swipe.sample(pinchFlickHand(.54), 820, aspect, true), -1);
+
+  // Post-pinch return suppression blocks reverse assist for 1.8s without blocking same-direction.
   const swipe2 = createHandSwipe();
   swipe2.suppressReturn(1, 1000);
-  assert.equal(swipe2.sample(openPalm(.30), 1040, aspect, true), undefined);
-  assert.equal(swipe2.sample(openPalm(.38), 1080, aspect, true), undefined);
-  assert.equal(swipe2.sample(openPalm(.56), 1120, aspect, true), undefined);
-  // Closed fist sweep is rejected
+  assert.equal(swipe2.sample(pinchFlickHand(.30), 1040, aspect, true), undefined);
+  assert.equal(swipe2.sample(pinchFlickHand(.38), 1080, aspect, true), undefined);
+  assert.equal(swipe2.sample(pinchFlickHand(.56), 1120, aspect, true), undefined);
+
+  // Observing palm during an active pinch drag exposes forward momentum for blur-drop relay.
+  const swipe3 = createHandSwipe();
+  swipe3.observe(pinchFlickHand(.68), 0, aspect);
+  swipe3.observe(pinchFlickHand(.58), 40, aspect);
+  swipe3.observe(pinchFlickHand(.46), 80, aspect);
+  const motion = swipe3.getMotion(80);
+  assert.equal(motion.dir, 1);
+  assert.ok(motion.speed > 2.0);
+
+  // Closed fist sweep is rejected.
   const fistAt = x => {
     const pts = hand(x, .15, .52);
     for (const [pip, tip] of [[6, 8], [10, 12], [14, 16], [18, 20]]) {
@@ -231,9 +264,9 @@ test('open-palm swipe turns in both directions and rejects return stroke until l
     }
     return pts;
   };
-  assert.equal(swipe2.sample(fistAt(.70), 2200, aspect, true), undefined);
-  assert.equal(swipe2.sample(fistAt(.60), 2240, aspect, true), undefined);
-  assert.equal(swipe2.sample(fistAt(.42), 2280, aspect, true), undefined);
+  assert.equal(swipe2.sample(fistAt(.70), 3000, aspect, true), undefined);
+  assert.equal(swipe2.sample(fistAt(.60), 3040, aspect, true), undefined);
+  assert.equal(swipe2.sample(fistAt(.42), 3080, aspect, true), undefined);
 });
 
 test('multi-hand selector prefers actively pinching hand and stays locked during turns', () => {

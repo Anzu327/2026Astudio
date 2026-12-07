@@ -376,7 +376,7 @@ export function startHandCamera({onSwipe, onRedCornerTurn, onPinch, canSwipe, ca
       const swipeEnabled = mode === 'hand' && canSwipe();
       const pinchEnabled = mode === 'paper' ? canPaper() : canPinch();
       try {
-        const width = 480;
+        const width = Math.min(video.videoWidth || 640, 640);
         timer = window.setTimeout(() => recover('读取摄像头画面超时'), 5000);
         const bitmap = await createImageBitmap(video, {resizeWidth: width, resizeHeight: Math.round(width * video.videoHeight / video.videoWidth)});
         if (worker !== current) {bitmap.close(); return;}
@@ -414,8 +414,8 @@ export function startHandCamera({onSwipe, onRedCornerTurn, onPinch, canSwipe, ca
           current.postMessage({type: 'reset-pinch'});
         } else if (grip.kind === 'grab') {
           viewfinderDrag = {
-            anchorX: grip.anchorX ?? grip.x,
-            anchorY: grip.anchorY ?? grip.y,
+            anchorX: grip.x,
+            anchorY: grip.y,
             palm: grip.palm,
             progress: 0,
             readyToCommit: false,
@@ -426,13 +426,14 @@ export function startHandCamera({onSwipe, onRedCornerTurn, onPinch, canSwipe, ca
             viewfinderDrag.palm = grip.palm;
             const dx = grip.x - viewfinderDrag.anchorX;
             const dy = grip.y - viewfinderDrag.anchorY;
-            if (viewfinderDrag.direction === undefined) {
-              viewfinderDrag.direction = pinchDragDirection(dx, dy, grip.palm);
+            if (viewfinderDrag.direction === undefined || viewfinderDrag.progress < 0.08) {
+              const nextDir = pinchDragDirection(dx, dy, grip.palm);
+              if (nextDir !== undefined) viewfinderDrag.direction = nextDir;
             }
             if (viewfinderDrag.direction !== undefined) {
               const progress = pinchDragProgress(dx, viewfinderDrag.direction, grip.palm);
               viewfinderDrag.progress = progress;
-              viewfinderDrag.readyToCommit = progress >= 0.32;
+              viewfinderDrag.readyToCommit = progress >= 0.22;
             }
           }
           pinchTimer = window.setTimeout(cancelPinch, Math.max(0, watchdogMs - elapsed));
@@ -636,7 +637,7 @@ export function startHandCamera({onSwipe, onRedCornerTurn, onPinch, canSwipe, ca
         audio: false,
         video: {
           ...(deviceId ? {deviceId: {exact: deviceId}} : {facingMode: {ideal: 'user'}}),
-          width: {ideal: 640}, height: {ideal: 480}, frameRate: {ideal: 30},
+          width: {ideal: 1280}, height: {ideal: 720}, frameRate: {ideal: 30},
         },
       });
       if (!active() || version !== captureVersion) {next.getTracks().forEach(track => track.stop()); return;}

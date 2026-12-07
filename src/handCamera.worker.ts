@@ -159,12 +159,12 @@ scope.onmessage = async ({data}) => {
       const runtime = 'mediapipe/vision_wasm' + (simd ? '' : '_nosimd') + '_internal';
       const files = {wasmLoaderPath: asset(runtime + '.js'), wasmBinaryPath: asset(runtime + '.wasm')};
       const commonOptions = {
-        canvas: new OffscreenCanvas(480, 360),
+        canvas: new OffscreenCanvas(640, 480),
         runningMode: 'VIDEO' as const,
         numHands: 2,
-        minHandDetectionConfidence: handTrack ? .40 : .45,
-        minHandPresenceConfidence: .40,
-        minTrackingConfidence: handTrack ? .45 : .35,
+        minHandDetectionConfidence: handTrack ? .40 : .34,
+        minHandPresenceConfidence: .32,
+        minTrackingConfidence: handTrack ? .45 : .28,
       };
       const modelAssetPath = asset('models/hand_landmarker.task');
       // Run MediaPipe on CPU (XNNPACK SIMD WASM) in the dedicated worker thread
@@ -252,22 +252,35 @@ scope.onmessage = async ({data}) => {
       const otherHands = landmarks.filter(points => points !== hand);
       if (bookFrame && !wasFollowing) paperEvidence.observeRest(bookFrame, bookRegion, hand ?? [], otherHands);
       const enabled = data.canPinch && (!handTrack || paperEvidence.ready);
-      const grip = pinch.sample(hand, data.time, aspect, enabled);
+      let grip = pinch.sample(hand, data.time, aspect, enabled);
+      if (!handTrack && (pinch.pinching || grip)) {
+        // Keep palm motion updated during pinch drags so momentum is ready if blur drops the grip.
+        swipe.observe(hand, data.time, aspect);
+      }
       if (grip?.kind === 'grab') {
         pinchAnchorX = grip.anchorX ?? grip.x;
         pinchLastX = grip.x;
       } else if (grip?.kind === 'move') {
         pinchLastX = grip.x;
       } else if (grip?.kind === 'release' || grip?.kind === 'cancel') {
-        swipeSuppressUntil = data.time + 450;
+        const motion = !handTrack ? swipe.getMotion(data.time) : {speed: 0};
+        if (motion.dir !== undefined && motion.speed > 0) {
+          grip = {...grip, assistDir: motion.dir, assistVel: motion.speed};
+        }
+        swipeSuppressUntil = data.time + 600;
         const endX = grip.kind === 'release' && grip.x !== undefined ? grip.x : pinchLastX;
-        if (pinchAnchorX !== undefined && endX !== undefined && Math.abs(endX - pinchAnchorX) >= .04) {
-          swipe.suppressReturn(endX < pinchAnchorX ? 1 : -1, data.time);
+        const travelDir = pinchAnchorX !== undefined && endX !== undefined && Math.abs(endX - pinchAnchorX) >= .02
+          ? (endX < pinchAnchorX ? 1 : -1)
+          : motion.dir;
+        if (travelDir !== undefined) {
+          swipe.suppressReturn(travelDir, data.time);
         }
         pinchAnchorX = pinchLastX = undefined;
       }
       const swipeEnabled = !handTrack && Boolean(data.canSwipe) && !pinch.pinching && !grip && data.time >= swipeSuppressUntil;
-      const direction = !handTrack ? swipe.sample(hand, data.time, aspect, swipeEnabled) : undefined;
+      const direction = !handTrack && !pinch.pinching && !grip
+        ? swipe.sample(hand, data.time, aspect, swipeEnabled)
+        : undefined;
       if (direction) {
         pinch.reset();
         pinchAnchorX = pinchLastX = undefined;

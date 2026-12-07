@@ -3,21 +3,21 @@ export type HandCandidate = {points: Point[]; side?: string};
 export type PinchEvent =
   | {kind: 'grab'; x: number; y: number; palm: number; anchorX?: number; anchorY?: number}
   | {kind: 'move'; x: number; y: number; palm: number; opening?: boolean}
-  | {kind: 'release'; x?: number; y?: number}
-  | {kind: 'cancel'};
+  | {kind: 'release'; x?: number; y?: number; assistDir?: -1 | 1; assistVel?: number}
+  | {kind: 'cancel'; assistDir?: -1 | 1; assistVel?: number};
 
 export const PINCH_LOSS_MS = 300;
 export const HAND_PINCH_LOSS_MS = 550;
-const CLOSE_RATIO = .28;
-const OPEN_RATIO = .37;
-const REARM_OPEN_RATIO = .37;
-const MOTION_OPEN_BOOST = .05;
-const MOTION_SPEED_THRESHOLD = .45;
-const MIN_HORIZONTAL_TRAVEL = .03;
-const FULL_DRAG_TRAVEL = .32;
-const Z_NOISE_FLOOR_RATIO = .18;
+const CLOSE_RATIO = .36;
+const OPEN_RATIO = .50;
+const REARM_OPEN_RATIO = .46;
+const MOTION_OPEN_BOOST = .09;
+const MOTION_SPEED_THRESHOLD = .32;
+const MIN_HORIZONTAL_TRAVEL = .022;
+const FULL_DRAG_TRAVEL = .18;
+const Z_NOISE_FLOOR_RATIO = .26;
 
-function createOneEuro(minCutoff = 1.8, beta = 14, dCutoff = 1.0) {
+function createOneEuro(minCutoff = 2.6, beta = 22, dCutoff = 1.2) {
   let xHat: number | undefined;
   let dxHat = 0;
   const alpha = (cutoff: number, dtSec: number) => {
@@ -49,20 +49,20 @@ function createOneEuro(minCutoff = 1.8, beta = 14, dCutoff = 1.0) {
 
 export function pinchMinTravel(palm?: number): number {
   return palm && Number.isFinite(palm)
-    ? Math.max(.024, Math.min(.042, palm * .22))
+    ? Math.max(.010, Math.min(.028, palm * .18))
     : MIN_HORIZONTAL_TRAVEL;
 }
 
 export function pinchFullTravel(palm?: number): number {
   return palm && Number.isFinite(palm)
-    ? Math.max(.24, Math.min(.36, palm * 2.2))
+    ? Math.max(.08, Math.min(.20, palm * 1.35))
     : FULL_DRAG_TRAVEL;
 }
 
 export function pinchDragDirection(dx: number, dy = 0, palm?: number): -1 | 1 | undefined {
   const minTravel = pinchMinTravel(palm);
   if (Math.abs(dx) < minTravel) return;
-  if (Math.abs(dy) > Math.abs(dx) * 1.25) return;
+  if (Math.abs(dy) > Math.abs(dx) * 1.5) return;
   if (dx <= -minTravel) return 1;
   if (dx >= minTravel) return -1;
 }
@@ -81,7 +81,12 @@ function isClosedFist(points: Point[], distance2D: (a: Point, b: Point) => numbe
     const mcpDist = distance2D(wrist, points[mcp]);
     const pipDist = distance2D(wrist, points[pip]);
     const tipDist = distance2D(wrist, points[tip]);
-    if (pipDist > 0 && tipDist < pipDist * .85 && (mcpDist <= 0 || tipDist <= mcpDist * 1.05)) curled++;
+    // Require the index finger to be deeply tucked into the palm so a foreshortened
+    // camera-facing pinch from standing distance is never misclassified as a fist.
+    const isIndex = mcp === 5;
+    const pipLimit = isIndex ? .80 : .85;
+    const mcpLimit = isIndex ? .90 : 1.05;
+    if (pipDist > 0 && tipDist < pipDist * pipLimit && (mcpDist <= 0 || tipDist <= mcpDist * mcpLimit)) curled++;
   }
   return curled === 4;
 }
@@ -112,15 +117,20 @@ function measurePinch(points: Point[] | undefined, aspect: number, minimumPalm: 
   let gap = pinchDistance(thumb, index) / palm;
   if (distance2D(points[6], indexDip) > .005 && distance2D(indexDip, index) > .012 && (indexDip.z !== undefined || index.z === undefined)) {
     const pad: Point = {
-      x: indexDip.x * .25 + index.x * .75,
-      y: indexDip.y * .25 + index.y * .75,
-      z: indexDip.z !== undefined && index.z !== undefined ? indexDip.z * .25 + index.z * .75 : index.z,
+      x: indexDip.x * .35 + index.x * .65,
+      y: indexDip.y * .35 + index.y * .65,
+      z: indexDip.z !== undefined && index.z !== undefined ? indexDip.z * .35 + index.z * .65 : index.z,
     };
-    const padGap = (pinchDistance(thumb, pad) / palm) * 1.06;
+    const padGap = (pinchDistance(thumb, pad) / palm) * 1.02;
     if (padGap < gap) gap = padGap;
   }
 
-  const x = 1 - (thumb.x + index.x) / 2, y = (thumb.y + index.y) / 2;
+  const tipX = 1 - (thumb.x + index.x) / 2;
+  const palmCenterX = 1 - (points[0].x + points[5].x + points[9].x + points[13].x + points[17].x) / 5;
+  // Blend palm center with fingertip midpoint on X so low-res webcam fingertip jitter
+  // and motion blur never cause erratic horizontal spikes or false reverse locks.
+  const x = tipX + (palmCenterX - tipX) * .55;
+  const y = (thumb.y + index.y) / 2;
   const fist = isClosedFist(points, distance2D);
   if (Number.isFinite(gap) && Number.isFinite(x) && Number.isFinite(y)) return {x, y, gap, palm, fist};
 }
@@ -255,13 +265,23 @@ export function createHandPinch(paper = false) {
       smoothGap = smoothGap === undefined ? pose.gap : smoothGap + (pose.gap - smoothGap) * gapAlpha;
       smoothPalm = smoothPalm + (pose.palm - smoothPalm) * (1 - Math.exp(-dt / 90));
 
+      // Standing further from the webcam shrinks palm size so fixed pixel blur
+      // inflates normalized fingertip gap; add a modest distance-adaptive margin.
+      const farBoost = !paper && pose.palm < .12 ? Math.min(.08, (.12 - pose.palm) * 1.0) : 0;
+      const effectiveClose = closeRatio + farBoost;
+      const effectiveRearm = rearmRatio + farBoost * .5;
+
       if (held) {
         const speedX = prevX !== undefined ? Math.abs(pose.x - prevX) / Math.max(dt / 1000, 1 / 120) : 0;
-        const effectiveOpen = !paper && speedX > MOTION_SPEED_THRESHOLD ? openRatio + MOTION_OPEN_BOOST : openRatio;
+        const movingFast = !paper && speedX > MOTION_SPEED_THRESHOLD;
+        const effectiveOpen = openRatio + farBoost + (movingFast ? MOTION_OPEN_BOOST : 0);
+        // Require one extra open frame during fast horizontal motion so 1–2 frames of
+        // low-res webcam motion blur do not prematurely drop an active pinch drag.
+        const requiredOpenFrames = movingFast ? 3 : 2;
         const x = filterX.filter(pose.x, dt);
         const y = filterY.filter(pose.y, dt);
         if (smoothGap >= effectiveOpen) {
-          if (++openFrames >= 2) {
+          if (++openFrames >= requiredOpenFrames) {
             held = false;
             openFrames = 0;
             const releaseX = lastFilteredX ?? x;
@@ -280,12 +300,12 @@ export function createHandPinch(paper = false) {
         return {kind: 'move', x, y, palm: smoothPalm};
       }
 
-      if (smoothGap >= rearmRatio) {
+      if (smoothGap >= effectiveRearm) {
         if (++openFrames >= 2) armed = true;
       } else {
         openFrames = 0;
       }
-      if (pose.fist || pose.gap > closeRatio) {
+      if (pose.fist || pose.gap > effectiveClose) {
         closeFrames = 0;
         pendingAnchor = undefined;
         return;

@@ -274,8 +274,8 @@ export async function createBook(host:HTMLElement,onChange:(index:number)=>void,
   turn.start=performance.now();
   turn.easeOut=true;
   const remaining=Math.max(.05,Math.abs(target-turn.p));
-  const speedBoost=Math.min(.22,Math.abs(velocityP)*.10);
-  turn.duration=Math.max(420,1080*(1-speedBoost)*Math.sqrt(remaining));
+  const speedBoost=Math.min(.38,Math.abs(velocityP)*.16);
+  turn.duration=Math.max(220,680*(1-speedBoost)*Math.sqrt(remaining));
  }
  function takeManualControl(){
   lastManualInput=performance.now();
@@ -353,9 +353,9 @@ export async function createBook(host:HTMLElement,onChange:(index:number)=>void,
  }else if(handDrag&&handDrag.direction!==undefined){
   const dtSec=Math.max(.001,dt/1000);
   const ageSec=Math.min(.085,Math.max(0,(now-handDrag.lastSampleAt)/1000));
-  const leadP=THREE.MathUtils.clamp(handDrag.velocityP,-1.8,1.8)*ageSec*.45;
+  const leadP=THREE.MathUtils.clamp(handDrag.velocityP,-2.4,2.4)*ageSec*.55;
   const predictedP=THREE.MathUtils.clamp(handDrag.targetP+leadP,0,1);
-  const omega=16;
+  const omega=24;
   const delta=turn.p-predictedP;
   const temp=(handDrag.renderVelP+omega*delta)*dtSec;
   const exp=Math.exp(-omega*dtSec);
@@ -559,7 +559,7 @@ export async function createBook(host:HTMLElement,onChange:(index:number)=>void,
  frame=requestAnimationFrame(animate);
  const go=(dir:number)=>{curlTilt=0;if(index===max()&&dir>0){clearHold();holdActive=false;down=null;for(const item of carried)releaseCarried(item);carried.length=0;index=0;turn=null;settle();}else start(dir);};
  const canStartTurn=()=>!destroyed&&!document.hidden&&!turn&&!carried.length&&!down&&!handDrag;
- const canCarryPinchTurn=()=>!!turn&&!turn.drag&&turn.target===1&&turn.p>=.68&&!boundary(turn);
+ const canCarryPinchTurn=()=>!!turn&&!turn.drag&&turn.target===1&&turn.p>=.42&&!boundary(turn);
  const canPinch=()=>!reduced&&!destroyed&&!document.hidden&&!down&&!handDrag&&!paperDrag&&(canStartTurn()||canCarryPinchTurn());
  const canSwipe=()=>!destroyed&&!document.hidden&&!down&&!handDrag&&!paperDrag&&(canStartTurn()||canCarryPinchTurn());
  const freshGesture=(time:number)=>time>=Math.max(lastSettled,lastManualInput);
@@ -572,10 +572,23 @@ export async function createBook(host:HTMLElement,onChange:(index:number)=>void,
   curlTilt=0;
   nameTarget=0;hoverDir=0;hoverProgress=0;lastHoverDir=0;proximity=0;
   start(dir);
+  setTurnDuration(680);
  }
  function updateHandDrag(x:number,y:number,time:number,opening=false){
   if(!handDrag)return;
   const dx=x-handDrag.x,dy=y-handDrag.y;
+  if(handDrag.direction!==undefined&&turn?.drag&&Math.max(turn.p,handDrag.targetP)<.08){
+   const reverseDir=pinchDragDirection(dx,dy,handDrag.palm);
+   if(reverseDir!==undefined&&reverseDir!==handDrag.direction&&index+reverseDir>=0&&index+reverseDir<=max()){
+    turn=null;
+    settle();
+    handDrag.direction=undefined;
+    handDrag.targetP=0;
+    handDrag.velocityP=0;
+    handDrag.renderVelP=0;
+    handDrag.samples.length=0;
+   }
+  }
   if(handDrag.direction===undefined){
    const dir=pinchDragDirection(dx,dy,handDrag.palm);
    if(dir===undefined)return;
@@ -613,10 +626,8 @@ export async function createBook(host:HTMLElement,onChange:(index:number)=>void,
   if(destroyed)return false;
   if(event.kind==='grab'){
    if(!canPinch()||!freshGesture(time))return false;
-   const anchorX=event.anchorX??event.x,anchorY=event.anchorY??event.y;
-   handDrag={x:anchorX,y:anchorY,palm:event.palm,targetP:0,targetTilt:-.16,velocityP:0,renderVelP:0,lastSampleAt:performance.now(),samples:[]};
+   handDrag={x:event.x,y:event.y,palm:event.palm,targetP:0,targetTilt:-.16,velocityP:0,renderVelP:0,lastSampleAt:performance.now(),samples:[]};
    nameTarget=0;hoverDir=0;hoverProgress=0;lastHoverDir=0;proximity=0;
-   if(anchorX!==event.x||anchorY!==event.y)updateHandDrag(event.x,event.y,time,false);
    return true;
   }
   if(!handDrag)return false;
@@ -633,20 +644,26 @@ export async function createBook(host:HTMLElement,onChange:(index:number)=>void,
   if(event.kind==='release'&&turn?.drag){
    const progress=Math.max(turn.p,releaseState.targetP);
    const vel=releaseState.velocityP;
-   const commit=vel<-.35?progress>=.55:(progress>=.32||(progress>=.15&&vel>.38));
-   releaseDrag(commit?1:0,vel);
+   const assistBoost=event.assistDir===releaseState.direction&&(event.assistVel??0)>=.35;
+   const commit=vel<-.45?progress>=.48:(progress>=.22||(progress>=.10&&vel>.28)||(assistBoost&&progress>=.12));
+   releaseDrag(commit?1:0,assistBoost?Math.max(vel,event.assistVel??0):vel);
   }else if(event.kind==='release'&&!turn&&event.x!==undefined&&event.y!==undefined){
-   const dir=pinchDragDirection(event.x-releaseState.x,event.y-releaseState.y,releaseState.palm);
+   const dx=event.x-releaseState.x,dy=event.y-releaseState.y;
+   let dir=pinchDragDirection(dx,dy,releaseState.palm);
+   if(dir===undefined&&event.assistDir!==undefined&&(event.assistVel??0)>=.45&&dx*event.assistDir<0){
+    dir=event.assistDir;
+   }
    if(dir!==undefined&&index+dir>=0&&index+dir<=max()){
     curlTilt=-.16;
     start(dir);
-    setTurnDuration(1080);
+    setTurnDuration(680);
    }
   }else if(event.kind==='cancel'&&turn?.drag){
    const progress=Math.max(turn.p,releaseState.targetP);
    const vel=releaseState.velocityP;
-   const commit=vel>=-.25&&(progress>=.42||(progress>=.25&&vel>.40));
-   releaseDrag(commit?1:0,commit?vel:0);
+   const assistBoost=event.assistDir===releaseState.direction&&(event.assistVel??0)>=.35;
+   const commit=vel>=-.30&&(progress>=.28||(progress>=.16&&vel>.30)||(assistBoost&&progress>=.12));
+   releaseDrag(commit?1:0,commit?Math.max(vel,event.assistVel??0):0);
   }else{
    releaseDrag(0);
   }

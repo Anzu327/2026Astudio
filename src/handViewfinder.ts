@@ -79,7 +79,10 @@ function isClosedFist(points: Landmark[], aspect: number): boolean {
     const mcpDist = dist(wrist, points[mcp]);
     const pipDist = dist(wrist, points[pip]);
     const tipDist = dist(wrist, points[tip]);
-    if (pipDist > 0 && tipDist < pipDist * 0.85 && (mcpDist <= 0 || tipDist <= mcpDist * 1.05)) curled++;
+    const isIndex = mcp === 5;
+    const pipLimit = isIndex ? 0.80 : 0.85;
+    const mcpLimit = isIndex ? 0.90 : 1.05;
+    if (pipDist > 0 && tipDist < pipDist * pipLimit && (mcpDist <= 0 || tipDist <= mcpDist * mcpLimit)) curled++;
   }
   return curled === 4;
 }
@@ -523,7 +526,7 @@ export function createHandViewfinder() {
       if (swipeFlash && time < swipeFlash.until) {
         lastHandAt = time;
         nextState = 'commit';
-        nextLabel = swipeFlash.dir > 0 ? 'SWIPE →' : '← SWIPE';
+        nextLabel = swipeFlash.dir > 0 ? 'NEXT →' : '← PREV';
         progress = 1;
       } else if (hand && hand.length >= 21) {
         swipeFlash = undefined;
@@ -550,7 +553,7 @@ export function createHandViewfinder() {
           nextLabel = 'CENTER HAND';
         } else {
           nextState = 'ready';
-          nextLabel = 'PINCH / WAVE';
+          nextLabel = 'PINCH TO TURN';
         }
       } else if (collapsed && pinching) {
         lastHandAt = time;
