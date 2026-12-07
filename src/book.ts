@@ -5,11 +5,11 @@ import {startHandCamera} from './handCamera';
 import type {RedCornerTurnResult} from './redCornerBridge';
 import type {PageTurnEvent} from './physicalPage';
 import {pinchDragDirection,pinchDragProgress,type PinchEvent} from './handPinch';
-import {PAGE_WIDTH,PAGE_HEIGHT,restGeometry,curvedPoint,stackWeight,bookCenterOffset} from './paperGeometry';
+import {PAGE_WIDTH,PAGE_HEIGHT,restGeometry,updateRestGeometry,deformPageGeometries,stackWeight,bookCenterOffset} from './paperGeometry';
 import * as THREE from 'three';
 import {assetUrl} from './assetUrl';
 import {allPages,cover,back,pages,lastSpread,type Page} from './content';
-import {bittenSecondTick,companionCellAt,getBrokenBulbIntensity,loadAssets,lowVoltageBurst,pageTexture,paint} from './painter';
+import {bittenSecondTick,buildPageCraft,companionCellAt,getBrokenBulbIntensity,loadAssets,lowVoltageBurst,pageTexture,paint} from './painter';
 import {REDACTION_COUNT,redactionIndexAt} from './textPageLayouts';
 import {collageSongAt} from './closingCollage';
 import {seepLampSpot} from './seepSpread';
@@ -21,8 +21,8 @@ type Turn={tilt:number;dir:number;from:number;to:number;p:number;target:number;s
 export type BookHandle={go:(direction:number)=>void;setReduced:(v:boolean)=>void;destroy:()=>void};
 export async function createBook(host:HTMLElement,onChange:(index:number)=>void,onReady:()=>void,onError:()=>void):Promise<BookHandle>{
  if(new URLSearchParams(location.search).get('mode')==='flat'){onError();return {go:()=>{},setReduced:()=>{},destroy:()=>{}};}
- let renderer:THREE.WebGLRenderer;try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});}catch{onError();return {go:()=>{},setReduced:()=>{},destroy:()=>{}};}
- renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;host.appendChild(renderer.domElement);
+ let renderer:THREE.WebGLRenderer;try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});}catch{onError();return {go:()=>{},setReduced:()=>{},destroy:()=>{}};}
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.shadowMap.autoUpdate=false;renderer.outputColorSpace=THREE.SRGBColorSpace;host.appendChild(renderer.domElement);
  const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(40,1,.1,100);camera.position.set(0,0,5.2);camera.lookAt(0,0,0);
  scene.add(new THREE.HemisphereLight('#ffffff','#a1aeaf',1.5));const light=new THREE.DirectionalLight('#ffffff',2);light.position.set(-8.4,3.12,9.84);light.castShadow=true;light.shadow.mapSize.set(2048,2048);light.shadow.camera.left=-1.92;light.shadow.camera.right=2.4;light.shadow.camera.top=2.04;light.shadow.camera.bottom=-2.52;light.shadow.camera.near=3.6;light.shadow.camera.far=15.84;light.shadow.bias=-.001;scene.add(light);
  const book=new THREE.Group();scene.add(book);
@@ -32,17 +32,109 @@ export async function createBook(host:HTMLElement,onChange:(index:number)=>void,
  const lampIntensity={value:1};
  const paper=()=>{const m=paperMaterial(grain,lampIntensity);materials.push(m);return m;};
  const mat=(color:string)=>{const m=new THREE.MeshStandardMaterial({color,roughness:.98,metalness:0});materials.push(m);return m;};
+ const left=new THREE.Mesh(restGeometry(true),paper());left.position.x=-pageWidth/2;left.castShadow=true;left.receiveShadow=true;
+ const right=new THREE.Mesh(restGeometry(false),paper());right.position.x=pageWidth/2;right.castShadow=true;right.receiveShadow=true;
  const pageBlock=new THREE.Group();book.add(pageBlock);
- for(let i=0;i<7;i++)for(const side of [-1,1]){const layer=new THREE.Mesh(restGeometry(side<0,.31+i*.1),mat('#E8E9D8'));layer.userData.side=side;layer.userData.rank=i;layer.position.set(side*pageWidth/2,0,-(i+1)*.004);layer.receiveShadow=true;pageBlock.add(layer);}
- const left=new THREE.Mesh(restGeometry(true),paper());left.position.x=-pageWidth/2;left.castShadow=true;left.receiveShadow=true;book.add(left);
- const right=new THREE.Mesh(restGeometry(false),paper());right.position.x=pageWidth/2;right.castShadow=true;right.receiveShadow=true;book.add(right);
+ const pileMat=mat('#E8E9D8');
+ for(let i=0;i<7;i++)for(const side of [-1,1]){const layer=new THREE.Mesh(side<0?left.geometry:right.geometry,pileMat);layer.userData.side=side;layer.userData.rank=i;layer.position.set(side*pageWidth/2,0,-(i+1)*.004);layer.receiveShadow=true;pageBlock.add(layer);}
+ book.add(left);book.add(right);
  const geo=new THREE.PlaneGeometry(pageWidth,pageHeight,64,88);geo.translate(pageWidth/2,0,0);
  const front=new THREE.Mesh(geo,paper());front.castShadow=true;front.receiveShadow=true;book.add(front);
  const backGeo=geo.clone();const rearUV=backGeo.attributes.uv;for(let i=0;i<rearUV.count;i++)rearUV.setX(i,1-rearUV.getX(i));const bm=paper();bm.side=THREE.BackSide;bm.normalScale.negate();const rear=new THREE.Mesh(backGeo,bm);rear.castShadow=true;rear.receiveShadow=true;book.add(rear);
  const spine=new THREE.Mesh(new THREE.BoxGeometry(.008,pageHeight,.025),mat('#89927c'));spine.position.z=.016;book.add(spine);
  const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.ShadowMaterial({opacity:.15}));floor.position.z=-.09;floor.receiveShadow=true;book.add(floor);
- const assets=await loadAssets();const tex=allPages.map(p=>pageTexture(p,assets));
- for(const {lampOff,embossMap,craftMap} of tex){if(lampOff)renderer.initTexture(lampOff);if(embossMap)renderer.initTexture(embossMap);if(craftMap)renderer.initTexture(craftMap);}
+ const assets=await loadAssets();
+ type PagePlate=ReturnType<typeof pageTexture>;
+ const tex=new Array<PagePlate|undefined>(allPages.length);
+ let needsRender=true,needsShadow=true,contextLost=false;
+ const markDirty=(shadow=false)=>{needsRender=true;if(shadow)needsShadow=true;};
+ const getPlate=(id:number,deferCraft=false):PagePlate=>{
+  let plate=tex[id];
+  if(!plate){
+   plate=pageTexture(allPages[id],assets,deferCraft);
+   renderer.initTexture(plate.texture);
+   if(plate.lampOff)renderer.initTexture(plate.lampOff);
+   if(plate.embossMap)renderer.initTexture(plate.embossMap);
+   if(plate.craftMap)renderer.initTexture(plate.craftMap);
+   tex[id]=plate;
+  }else if(!deferCraft&&plate.craftPending){
+   ensureCraft(id);
+  }
+  return plate;
+ };
+ const ensureCraft=(id:number):boolean=>{
+  const plate=tex[id];
+  if(!plate||!plate.craftPending)return false;
+  plate.craftPending=false;
+  const spreadCraft=buildPageCraft(allPages[id],assets);
+  if(spreadCraft){
+   plate.embossMap=spreadCraft.embossMap;
+   plate.craftMap=spreadCraft.craftMap;
+   plate.foilColor=spreadCraft.foilColor;
+   plate.foilHolo=spreadCraft.foilHolo??0;
+   if(plate.embossMap)renderer.initTexture(plate.embossMap);
+   if(plate.craftMap)renderer.initTexture(plate.craftMap);
+   for(const mesh of [left,right,front,rear]){
+    if(mesh.visible&&(mesh.userData.page as Page|undefined)?.id===id)map(mesh,allPages[id]);
+   }
+   needsRender=true;
+  }
+  return true;
+ };
+ // Build only the cover + opening spread synchronously so first paint is near-instant.
+ for(const id of [0,1,2,3])if(id<allPages.length)getPlate(id);
+ const repaintPlate=(p:Page,state:Parameters<typeof paint>[3],dynamic=false)=>{
+  const plate=getPlate(p.id,!!turn||carried.length>0);
+  paint(p,plate.canvas,assets,state);
+  if(dynamic&&plate.texture.generateMipmaps){
+   plate.texture.generateMipmaps=false;
+   plate.texture.minFilter=THREE.LinearFilter;
+  }
+  plate.texture.needsUpdate=true;
+  needsRender=true;
+ };
+ let prefetchTimer:number|null=null;
+ const cancelPrefetch=()=>{
+  if(prefetchTimer===null)return;
+  if(typeof cancelIdleCallback==='function')cancelIdleCallback(prefetchTimer);
+  else clearTimeout(prefetchTimer);
+  prefetchTimer=null;
+ };
+ const nextWorkPageId=():number=>{
+  const curPages=spread(index);
+  const centerId=curPages[0]?.id??0;
+  let best=-1,bestDist=Infinity;
+  for(let id=0;id<allPages.length;id++){
+   const plate=tex[id];
+   if(plate&&!plate.craftPending)continue;
+   const d=Math.abs(id-centerId);
+   if(d<bestDist){bestDist=d;best=id;}
+  }
+  return best;
+ };
+ const schedulePrefetch=()=>{
+  if(destroyed||prefetchTimer!==null)return;
+  const run=(deadline?:IdleDeadline)=>{
+   prefetchTimer=null;
+   if(destroyed)return;
+   if(turn||carried.length||document.hidden){schedulePrefetch();return;}
+   const id=nextWorkPageId();
+   if(id<0)return;
+   if(!tex[id])getPlate(id,false);
+   else ensureCraft(id);
+   if(deadline&&deadline.timeRemaining()>12&&!turn&&!carried.length){
+    const second=nextWorkPageId();
+    if(second>=0){if(!tex[second])getPlate(second,false);else ensureCraft(second);}
+   }
+   if(nextWorkPageId()>=0)schedulePrefetch();
+  };
+  if(typeof requestIdleCallback==='function')prefetchTimer=requestIdleCallback(run,{timeout:450});
+  else prefetchTimer=window.setTimeout(()=>run(),32);
+ };
+ const onContextLost=(e:Event)=>{e.preventDefault();contextLost=true;};
+ const onContextRestored=()=>{contextLost=false;markDirty(true);};
+ renderer.domElement.addEventListener('webglcontextlost',onContextLost);
+ renderer.domElement.addEventListener('webglcontextrestored',onContextRestored);
  let index=0,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,destroyed=false,visible:Page[]=[],approach=0,proximity=0,speed=0,lastPointer:{x:number;y:number;t:number}|null=null;
  let curlTilt=0,hoverDir=0,hoverProgress=0,lastHoverDir=0,holdTimer:number|null=null,holdActive=false,holdCount=0;
  const clearHold=()=>{if(holdTimer!==null)clearTimeout(holdTimer);holdTimer=null;};
@@ -69,7 +161,7 @@ export async function createBook(host:HTMLElement,onChange:(index:number)=>void,
  const pendingRedCornerTurns:(-1|1)[]=[];
  const clearRedCornerTurns=()=>{pendingRedCornerTurns.length=0;};
  const redCornerVisibility=()=>{if(document.hidden)clearRedCornerTurns();};
- let handDrag:{x:number;y:number;palm:number;direction?:-1|1;targetP:number;targetTilt:number;velocityP:number;samples:{t:number;p:number}[]}|null=null;
+ let handDrag:{x:number;y:number;palm:number;direction?:-1|1;targetP:number;targetTilt:number;velocityP:number;renderVelP:number;lastSampleAt:number;samples:{t:number;p:number}[]}|null=null;
  let lastDeformTurn:Turn|null=null,lastDeformP=-1,lastDeformTilt=0;
  let paperDrag=false;
  let lastManualInput=-Infinity;
@@ -84,22 +176,26 @@ export async function createBook(host:HTMLElement,onChange:(index:number)=>void,
   const reverse=p.id%2===1;
   const opposite=allPages[reverse?p.id-1:p.id+1];
   const interiorSide=p===cover||p===back ? 0 : reverse ? -1 : 1;
-  material.setPrint(tex[p.id].texture,tex[opposite.id].texture,p.bg,opposite.bg,interiorSide,seepLampSpot(p),tex[p.id].lampOff,tex[p.id].embossMap,tex[p.id].craftMap,tex[p.id].foilColor,tex[p.id].foilHolo);
+  const defer=!!turn||carried.length>0;
+  const plate=getPlate(p.id,defer),oppPlate=getPlate(opposite.id,defer);
+  material.setPrint(plate.texture,oppPlate.texture,p.bg,opposite.bg,interiorSide,seepLampSpot(p),plate.lampOff,plate.embossMap,plate.craftMap,plate.foilColor,plate.foilHolo);
   mesh.userData.page=p;
+  needsRender=true;
  };
  const centerOffset=(n:number)=>bookCenterOffset(n,max());
  const boundary=(t:Turn)=>t.from===0||t.to===0||t.from===max()||t.to===max();
  function surface(mesh:THREE.Mesh,p:Page|null,isLeft:boolean){
-  mesh.visible=!!p;if(!p)return;map(mesh,p);mesh.position.x=(isLeft?-1:1)*pageWidth/2;
-  mesh.geometry.dispose();mesh.geometry=restGeometry(isLeft,sheetWeight(Math.floor(p.id/2),p.id%2?1:0));
+  mesh.visible=!!p;if(!p){markDirty(true);return;}map(mesh,p);mesh.position.x=(isLeft?-1:1)*pageWidth/2;
+  updateRestGeometry(mesh.geometry,isLeft,sheetWeight(Math.floor(p.id/2),p.id%2?1:0));
+  markDirty(true);
  }
- function piles(){for(const child of pageBlock.children){const layer=child as THREE.Mesh,surface=layer.userData.side<0?left:right;layer.visible=surface.visible;if(!surface.visible)continue;layer.geometry.dispose();layer.geometry=surface.geometry.clone();layer.position.set(surface.position.x,0,-(layer.userData.rank+1)*.004);}}
+ function piles(){for(const child of pageBlock.children){const layer=child as THREE.Mesh,surface=layer.userData.side<0?left:right;layer.visible=surface.visible;if(!surface.visible)continue;layer.position.set(surface.position.x,0,-(layer.userData.rank+1)*.004);}markDirty(true);}
  function settle(){visible=spread(index);book.position.x=centerOffset(index);spine.visible=false;
   surface(left,index===max()?back:visible.length===2?visible[0]:null,true);
   surface(right,index===0?cover:visible.length===2?visible[1]:null,false);piles();
   if(carried.length){restoreLandingPage();piles();}
   front.visible=rear.visible=false;lastSettled=performance.now();
-  approach=0;hoverDir=0;hoverProgress=0;lastHoverDir=0;onChange(index);
+  approach=0;hoverDir=0;hoverProgress=0;lastHoverDir=0;markDirty(true);schedulePrefetch();onChange(index);
  }
  function resize(){
   const w=host.clientWidth,h=host.clientHeight;if(w<=0||h<=0)return;
@@ -108,6 +204,7 @@ export async function createBook(host:HTMLElement,onChange:(index:number)=>void,
   const occupancy=.88,tan=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
   camera.position.z=Math.max(pageHeight/(2*tan*occupancy),pageWidth/(tan*camera.aspect*occupancy))+.18;
   camera.updateProjectionMatrix();
+  markDirty(false);
  }
 
  function start(dir:number,drag=false){
@@ -134,10 +231,9 @@ export async function createBook(host:HTMLElement,onChange:(index:number)=>void,
   face.position.x=reverse.position.x=0;
   if(boundary(state))book.position.x=THREE.MathUtils.lerp(centerOffset(state.from),centerOffset(state.to),progress);
   const leaf=state.dir>0?state.from:state.to,weight=sheetWeight(leaf,p);
-  const a=face.geometry.attributes.position,b=reverse.geometry.attributes.position,uv=face.geometry.attributes.uv;
   const rearDz=p<.5?-.003:.003;
-  for(let i=0;i<a.count;i++){const pt=curvedPoint(uv.getX(i),uv.getY(i),p,state.dir,state.tilt,.88,weight);a.setXYZ(i,pt[0],pt[1],pt[2]);b.setXYZ(i,pt[0],pt[1],pt[2]+rearDz);}
-  a.needsUpdate=true;b.needsUpdate=true;face.geometry.computeVertexNormals();reverse.geometry.computeVertexNormals();
+  deformPageGeometries(face.geometry,reverse.geometry,p,state.dir,state.tilt,.88,weight,rearDz);
+  markDirty(true);
  }
  function carryCurrent(state:Turn){
   const a=new THREE.Mesh(geo.clone(),paper()),b=new THREE.Mesh(backGeo.clone(),paper());
@@ -193,8 +289,22 @@ export async function createBook(host:HTMLElement,onChange:(index:number)=>void,
    book.updateMatrixWorld(true);
   }
  }
- const ray=new THREE.Raycaster(),pointer=new THREE.Vector2(),basePlane=new THREE.Plane(new THREE.Vector3(0,0,1),0),pointOnPlane=new THREE.Vector3();let down:null|{x:number;y:number;dir:number;dragged:boolean;edge:boolean}=null;
- const hit=(e:PointerEvent)=>{const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);return ray.intersectObjects([left,right].filter(m=>m.visible))[0];};
+ const ray=new THREE.Raycaster(),pointer=new THREE.Vector2(),basePlane=new THREE.Plane(new THREE.Vector3(0,0,1),0),hitPlane=new THREE.Plane(new THREE.Vector3(0,0,1),-.04),pointOnPlane=new THREE.Vector3(),hitUv=new THREE.Vector2();let down:null|{x:number;y:number;dir:number;dragged:boolean;edge:boolean}=null;
+ // O(1) planar hit-test replaces 22,528-triangle CPU raycasting on high-frequency pointermove events.
+ const hit=(e:PointerEvent)=>{
+  const r=renderer.domElement.getBoundingClientRect();
+  if(r.width<=0||r.height<=0)return undefined;
+  pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
+  ray.setFromCamera(pointer,camera);
+  if(!ray.ray.intersectPlane(hitPlane,pointOnPlane))return undefined;
+  const lx=pointOnPlane.x-book.position.x,ly=pointOnPlane.y;
+  const halfH=pageHeight*.5;
+  if(ly<-halfH||ly>halfH)return undefined;
+  const v=(ly+halfH)/pageHeight;
+  if(left.visible&&lx>=-pageWidth&&lx<=0){hitUv.set((lx+pageWidth)/pageWidth,v);return {object:left,uv:hitUv};}
+  if(right.visible&&lx>=0&&lx<=pageWidth){hitUv.set(lx/pageWidth,v);return {object:right,uv:hitUv};}
+  return undefined;
+ };
  function curlAt(e:PointerEvent){const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);if(!ray.ray.intersectPlane(basePlane,pointOnPlane))return 0;const x=visible.length===1?(index===0?pointOnPlane.x/pageWidth+.5:.5-pointOnPlane.x/pageWidth):Math.abs(pointOnPlane.x/pageWidth),y=pointOnPlane.y/pageWidth;return THREE.MathUtils.clamp(-.5*Math.atan2(y,Math.max(0,x))*Math.hypot(x,y),-Math.PI/4,Math.PI/4);}
  const pd=(e:PointerEvent)=>{takeManualControl();const h=hit(e);if(!h)return;const dir=index===max()?-1:h.object===left?-1:1;const u=h.uv!.x;const edge=visible.length===1||(dir===1?u>=.72:u<=.28);if(turn){if(turn.drag||turn.dir!==dir||turn.target!==1||boundary(turn))return;carryAndCommit();}curlTilt=curlAt(e);down={x:e.clientX,y:e.clientY,dir,dragged:false,edge};renderer.domElement.setPointerCapture(e.pointerId);clearHold();holdTimer=window.setTimeout(()=>{if(down?.edge&&!down.dragged&&!reduced){holdActive=true;holdCount=0;start(down.dir);if(turn)turn.duration=1200;}},220);};
  const pm=(e:PointerEvent)=>{if(down){const dx=e.clientX-down.x;if(Math.abs(dx)>40)holdActive=false;if(!down.dragged&&Math.abs(dx)>9&&!reduced){clearHold();start(down.dir,true);down.dragged=true;}if(turn?.drag){turn.tilt+=(curlAt(e)-turn.tilt)*.15;turn.p=THREE.MathUtils.clamp((-dx*down.dir)/(host.clientWidth*.8),0,1);}return;}
@@ -209,36 +319,12 @@ export async function createBook(host:HTMLElement,onChange:(index:number)=>void,
  renderer.domElement.addEventListener('pointerleave',()=>{hoverDir=0;proximity=0;nameTarget=0;redactionHover=-1;companionHover=-1;collageHover=-1;});
  const ro=new ResizeObserver(resize);ro.observe(host);settle();resize();onReady();let frame=0;
  let previousFrame=performance.now();
- function animate(now:number){if(destroyed)return;frame=requestAnimationFrame(animate);
- const dt=Math.min(50,now-previousFrame);previousFrame=now;
- const oldName=nameProgress;
- nameProgress=reduced?nameTarget:nameProgress+(nameTarget-nameProgress)*(1-Math.exp(-dt/115));
- if(Math.abs(nameProgress-nameTarget)<.001)nameProgress=nameTarget;
- if(nameProgress!==oldName)nameDirty=true;
- // Restore a clean printed plate, then only upload P02 while its ink changes.
- if(nameDirty){const p=pages[1];paint(p,tex[p.id].canvas,assets,{time:0,approach:0,reduced,nameMorph:nameProgress});tex[p.id].texture.needsUpdate=true;nameDirty=false;}
-
- let landed=false;
- for(let i=carried.length-1;i>=0;i--){const item=carried[i],t=Math.min(1,(now-item.state.start)/item.state.duration);const p=item.state.startP+(item.state.target-item.state.startP)*.5*(1-Math.cos(t*Math.PI));deform(item.state,item.front,item.rear,p);if(t>=1){releaseCarried(item);carried.splice(i,1);landed=true;}}
- if(landed){lastSettled=now;restoreLandingPage();piles();}
- if(turn){if(!turn.drag){const t=Math.min(1,(now-turn.start)/(reduced?140:turn.duration));const ease=turn.easeOut?1-(1-t)**3:.5*(1-Math.cos(t*Math.PI));turn.p=turn.startP+(turn.target-turn.startP)*ease;
-  const lead=.15-.10*Math.min(holdCount/20,1);
-  if(holdActive&&down&&!boundary(turn)&&t>=lead&&turn.to+down.dir>=0&&turn.to+down.dir<=max()){
-   const previous=turn;deform(previous,front,rear,previous.p);carryCurrent(previous);index=previous.to;turn=null;settle();holdCount++;start(down.dir);setTurnDuration(1200-700*Math.min(holdCount/20,1));
-  }else if(t>=1){index=turn.target===1?turn.to:turn.from;turn=null;settle();}
- }else if(handDrag&&handDrag.direction!==undefined){
-  const follow=1-Math.exp(-dt/34);
-  turn.p+=(handDrag.targetP-turn.p)*follow;
-  turn.tilt+=(handDrag.targetTilt-turn.tilt)*follow;
-  if(Math.abs(handDrag.targetP-turn.p)<.0005)turn.p=handDrag.targetP;
-  if(Math.abs(handDrag.targetTilt-turn.tilt)<.0005)turn.tilt=handDrag.targetTilt;
- }if(turn){const renderP=reduced&&!paperDrag?(turn.p>.5?1:0):turn.p;if(turn!==lastDeformTurn||renderP!==lastDeformP||turn.tilt!==lastDeformTilt){deform(turn,front,rear,renderP);lastDeformTurn=turn;lastDeformP=renderP;lastDeformTilt=turn.tilt;}}}else{lastDeformTurn=null;}
-
- if(!turn){hoverProgress+=((hoverDir&&!reduced?.03:0)-hoverProgress)*.045;if(hoverProgress>.0001&&visible.length===2){const d=hoverDir||lastHoverDir||1;if(d!==lastHoverDir){const next=spread(index+d);if(next.length===2){if(d>0){map(front,visible[1]);map(rear,next[0]);}else{map(front,next[1]);map(rear,visible[0]);}}lastHoverDir=d;}front.visible=d>0;rear.visible=d<0;const pos=geo.attributes.position,rpos=backGeo.attributes.position,uv=geo.attributes.uv;const hp=d>0?hoverProgress:1-hoverProgress,rearDz=d>0?-.003:.003,w=sheetWeight(d>0?index:index-1,hp);for(let i=0;i<pos.count;i++){const pt=curvedPoint(uv.getX(i),uv.getY(i),hp,d,curlTilt,.88,w);pos.setXYZ(i,pt[0],pt[1],pt[2]);rpos.setXYZ(i,pt[0],pt[1],pt[2]+rearDz);}front.position.x=rear.position.x=0;pos.needsUpdate=true;rpos.needsUpdate=true;geo.computeVertexNormals();backGeo.computeVertexNormals();}else{front.visible=rear.visible=false;lastHoverDir=0;}}
- approach+=(proximity*Math.exp(-speed/500)-approach)*.06;speed*=.94;
- consumeRedCornerTurn();
+ let lastHoverRenderP=-1,lastHoverRenderTilt=0;
+ let lastNamePaint=0,lastRedactionPaint=0,lastCompanionPaint=0,lastCollagePaint=0;
  const renderedPages=new Set<Page>();
  const renderedSpreads=new Set<number>();
+ const activeFadePages:Page[]=[];
+ const activeGlowPages:Page[]=[];
  const collectVisible=(mesh:THREE.Mesh)=>{
   if(!mesh.visible)return;
   const p=mesh.userData.page as Page|undefined;
@@ -246,18 +332,82 @@ export async function createBook(host:HTMLElement,onChange:(index:number)=>void,
   renderedPages.add(p);
   renderedSpreads.add(spreadOf(p));
  };
+ function animate(now:number){if(destroyed)return;frame=requestAnimationFrame(animate);
+ const dt=Math.min(50,now-previousFrame);previousFrame=now;
+ if(document.hidden||contextLost)return;
+ const oldName=nameProgress;
+ nameProgress=reduced?nameTarget:nameProgress+(nameTarget-nameProgress)*(1-Math.exp(-dt/115));
+ if(Math.abs(nameProgress-nameTarget)<.001)nameProgress=nameTarget;
+ if(nameProgress!==oldName)nameDirty=true;
+ // Restore a clean printed plate, then only upload P02 while its ink changes.
+ if(nameDirty&&(nameProgress===nameTarget||now-lastNamePaint>=24)){repaintPlate(pages[1],{time:0,approach:0,reduced,nameMorph:nameProgress},true);lastNamePaint=now;nameDirty=false;}
+
+ let landed=false;
+ for(let i=carried.length-1;i>=0;i--){const item=carried[i],t=Math.min(1,(now-item.state.start)/item.state.duration);const p=item.state.startP+(item.state.target-item.state.startP)*.5*(1-Math.cos(t*Math.PI));deform(item.state,item.front,item.rear,p);if(t>=1){releaseCarried(item);carried.splice(i,1);landed=true;}}
+ if(landed){lastSettled=now;restoreLandingPage();piles();markDirty(true);}
+ if(turn){if(!turn.drag){const t=Math.min(1,(now-turn.start)/(reduced?140:turn.duration));const ease=turn.easeOut?1-(1-t)**3:.5*(1-Math.cos(t*Math.PI));turn.p=turn.startP+(turn.target-turn.startP)*ease;
+  const lead=.15-.10*Math.min(holdCount/20,1);
+  if(holdActive&&down&&!boundary(turn)&&t>=lead&&turn.to+down.dir>=0&&turn.to+down.dir<=max()){
+   const previous=turn;deform(previous,front,rear,previous.p);carryCurrent(previous);index=previous.to;turn=null;settle();holdCount++;start(down.dir);setTurnDuration(1200-700*Math.min(holdCount/20,1));
+  }else if(t>=1){index=turn.target===1?turn.to:turn.from;turn=null;settle();}
+ }else if(handDrag&&handDrag.direction!==undefined){
+  const dtSec=Math.max(.001,dt/1000);
+  const ageSec=Math.min(.085,Math.max(0,(now-handDrag.lastSampleAt)/1000));
+  const leadP=THREE.MathUtils.clamp(handDrag.velocityP,-1.8,1.8)*ageSec*.45;
+  const predictedP=THREE.MathUtils.clamp(handDrag.targetP+leadP,0,1);
+  const omega=16;
+  const delta=turn.p-predictedP;
+  const temp=(handDrag.renderVelP+omega*delta)*dtSec;
+  const exp=Math.exp(-omega*dtSec);
+  handDrag.renderVelP=(handDrag.renderVelP-omega*temp)*exp;
+  turn.p=THREE.MathUtils.clamp(predictedP+(delta+temp)*exp,0,1);
+  if(Math.abs(predictedP-turn.p)<.0004&&Math.abs(handDrag.renderVelP)<.005){
+   turn.p=predictedP;
+   handDrag.renderVelP=0;
+  }
+  const tiltFollow=1-Math.exp(-dt/75);
+  turn.tilt+=(handDrag.targetTilt-turn.tilt)*tiltFollow;
+  if(Math.abs(handDrag.targetTilt-turn.tilt)<.0005)turn.tilt=handDrag.targetTilt;
+ }if(turn){const renderP=reduced&&!paperDrag?(turn.p>.5?1:0):turn.p;if(turn!==lastDeformTurn||renderP!==lastDeformP||turn.tilt!==lastDeformTilt){deform(turn,front,rear,renderP);lastDeformTurn=turn;lastDeformP=renderP;lastDeformTilt=turn.tilt;}}}else{lastDeformTurn=null;}
+
+ if(!turn){
+  const targetHover=hoverDir&&!reduced?.03:0;
+  hoverProgress+=(targetHover-hoverProgress)*.045;
+  if(Math.abs(hoverProgress-targetHover)<.00005)hoverProgress=targetHover;
+  if(hoverProgress>.0001&&visible.length===2){
+   const d=hoverDir||lastHoverDir||1;
+   if(d!==lastHoverDir){
+    const next=spread(index+d);
+    if(next.length===2){if(d>0){map(front,visible[1]);map(rear,next[0]);}else{map(front,next[1]);map(rear,visible[0]);}}
+    lastHoverDir=d;lastHoverRenderP=-1;
+   }
+   front.visible=d>0;rear.visible=d<0;
+   const hp=d>0?hoverProgress:1-hoverProgress;
+   if(hp!==lastHoverRenderP||curlTilt!==lastHoverRenderTilt){
+    const rearDz=d>0?-.003:.003,w=sheetWeight(d>0?index:index-1,hp);
+    front.position.x=rear.position.x=0;
+    deformPageGeometries(geo,backGeo,hp,d,curlTilt,.88,w,rearDz);
+    lastHoverRenderP=hp;lastHoverRenderTilt=curlTilt;
+    markDirty(true);
+   }
+  }else if(front.visible||rear.visible||lastHoverDir!==0){
+   front.visible=rear.visible=false;lastHoverDir=0;lastHoverRenderP=-1;
+   markDirty(true);
+  }
+ }else{lastHoverRenderP=-1;}
+ approach+=(proximity*Math.exp(-speed/500)-approach)*.06;speed*=.94;
+ consumeRedCornerTurn();
+ renderedPages.clear();
+ renderedSpreads.clear();
  collectVisible(left);collectVisible(right);collectVisible(front);collectVisible(rear);
  for(const item of carried){collectVisible(item.front);collectVisible(item.rear);}
  for(const s of renderedSpreads)if(!spreadEntered.has(s))spreadEntered.set(s,now);
- for(const s of [...spreadEntered.keys()])if(!renderedSpreads.has(s))spreadEntered.delete(s);
+ for(const s of spreadEntered.keys())if(!renderedSpreads.has(s))spreadEntered.delete(s);
  const spreadSec=(s:number)=>Math.max(0,(now-(spreadEntered.get(s)??now))/1000);
 
  const nextBittenTick=renderedSpreads.has(2)?bittenSecondTick(spreadSec(2),reduced):0;
  if(Math.abs(nextBittenTick-lastBittenTick)>.0005||(nextBittenTick===0&&lastBittenTick!==0)){
-  for(const p of [pages[2],pages[3]]){
-   paint(p,tex[p.id].canvas,assets,{time:0,approach:0,reduced,bittenTick:nextBittenTick});
-   tex[p.id].texture.needsUpdate=true;
-  }
+  for(const p of [pages[2],pages[3]])repaintPlate(p,{time:0,approach:0,reduced,bittenTick:nextBittenTick},true);
   lastBittenTick=nextBittenTick;
  }
  // P12 redaction bars: continuous sequential reveal while visible (including during turns), with instant hover takeover.
@@ -277,9 +427,9 @@ export async function createBook(host:HTMLElement,onChange:(index:number)=>void,
   if(Math.abs(next-target)<.002)next=target;
   if(next!==prev){redactionProgress[i]=next;redactionDirty=true;}
  }
- if(redactionDirty&&p12Page){
-  paint(p12Page,tex[p12Page.id].canvas,assets,{time:0,approach:0,reduced,redactions:redactionProgress});
-  tex[p12Page.id].texture.needsUpdate=true;
+ if(redactionDirty&&p12Page&&(now-lastRedactionPaint>=24||redactionProgress.every(v=>v===0||v===1))){
+  repaintPlate(p12Page,{time:0,approach:0,reduced,redactions:redactionProgress},true);
+  lastRedactionPaint=now;
   redactionDirty=false;
  }
  // P27–28 paired cyanotype crop cells: continuous pairing cycle while visible, instant hover override.
@@ -300,11 +450,9 @@ export async function createBook(host:HTMLElement,onChange:(index:number)=>void,
  if(Math.abs(companionReveal-compTarget)<.002)companionReveal=compTarget;
  if(companionReveal===0&&companionActive>=0){companionActive=-1;companionDirty=true;}
  if(companionReveal!==prevComp)companionDirty=true;
- if(companionDirty){
-  for(const p of [pages[26],pages[27]]){
-   paint(p,tex[p.id].canvas,assets,{time:0,approach:0,reduced,companionCell:companionActive,companionReveal});
-   tex[p.id].texture.needsUpdate=true;
-  }
+ if(companionDirty&&(companionReveal===compTarget||now-lastCompanionPaint>=24)){
+  for(const p of [pages[26],pages[27]])repaintPlate(p,{time:0,approach:0,reduced,companionCell:companionActive,companionReveal},true);
+  lastCompanionPaint=now;
   companionDirty=false;
  }
  // P35–36 42-song title spotlight: continuous one-title cycle while visible, instant hover override.
@@ -325,119 +473,106 @@ export async function createBook(host:HTMLElement,onChange:(index:number)=>void,
  if(Math.abs(collageReveal-colTarget)<.002)collageReveal=colTarget;
  if(collageReveal===0&&collageActive>=0){collageActive=-1;collageDirty=true;}
  if(collageReveal!==prevCol)collageDirty=true;
- if(collageDirty){
-  for(const p of [pages[34],pages[35]]){
-   paint(p,tex[p.id].canvas,assets,{time:0,approach:0,reduced,collageSong:collageActive,collageReveal});
-   tex[p.id].texture.needsUpdate=true;
-  }
+ if(collageDirty&&(collageReveal===colTarget||now-lastCollagePaint>=24)){
+  for(const p of [pages[34],pages[35]])repaintPlate(p,{time:0,approach:0,reduced,collageSong:collageActive,collageReveal},true);
+  lastCollagePaint=now;
   collageDirty=false;
  }
  // P09–10 (上辺の私自身なんだよ · 沈香学): rising incense ring, 5-line surface sweep & soft. tremble.
  if(!reduced&&renderedSpreads.has(5)){
   if(!jinkouActive||now-lastJinkouPaint>=33){
-   for(const p of [pages[8],pages[9]]){
-    paint(p,tex[p.id].canvas,assets,{time:spreadSec(5)+.001,approach:0,reduced});
-    tex[p.id].texture.needsUpdate=true;
-   }
+   for(const p of [pages[8],pages[9]])repaintPlate(p,{time:spreadSec(5)+.001,approach:0,reduced},true);
    lastJinkouPaint=now;jinkouActive=true;
   }
  }else if(jinkouActive){
-  for(const p of [pages[8],pages[9]]){
-   paint(p,tex[p.id].canvas,assets,{time:0,approach:0,reduced});
-   tex[p.id].texture.needsUpdate=true;
-  }
+  for(const p of [pages[8],pages[9]])repaintPlate(p,{time:0,approach:0,reduced},true);
   jinkouActive=false;
  }
  // P13–14 (上辺の私自身なんだよ): drifting fine lyrics clipped inside bold 味方 / on your side letters.
  if(!reduced&&renderedSpreads.has(7)){
   if(!streamActive||now-lastStreamPaint>=33){
-   for(const p of [pages[12],pages[13]]){
-    paint(p,tex[p.id].canvas,assets,{time:spreadSec(7),approach:0,reduced});
-    tex[p.id].texture.needsUpdate=true;
-   }
+   for(const p of [pages[12],pages[13]])repaintPlate(p,{time:spreadSec(7),approach:0,reduced},true);
    lastStreamPaint=now;streamActive=true;
   }
  }else if(streamActive){
-  for(const p of [pages[12],pages[13]]){
-   paint(p,tex[p.id].canvas,assets,{time:0,approach:0,reduced});
-   tex[p.id].texture.needsUpdate=true;
-  }
+  for(const p of [pages[12],pages[13]])repaintPlate(p,{time:0,approach:0,reduced},true);
   streamActive=false;
  }
  // P15–16 (奥底に眠るルーツ): descending depth-gauge marker, breathing ROOTS echo & CRT scanline.
  if(!reduced&&renderedSpreads.has(8)){
   if(!descentActive||now-lastDescentPaint>=33){
-   for(const p of [pages[14],pages[15]]){
-    paint(p,tex[p.id].canvas,assets,{time:spreadSec(8)+.001,approach:0,reduced});
-    tex[p.id].texture.needsUpdate=true;
-   }
+   for(const p of [pages[14],pages[15]])repaintPlate(p,{time:spreadSec(8)+.001,approach:0,reduced},true);
    lastDescentPaint=now;descentActive=true;
   }
  }else if(descentActive){
-  for(const p of [pages[14],pages[15]]){
-   paint(p,tex[p.id].canvas,assets,{time:0,approach:0,reduced});
-   tex[p.id].texture.needsUpdate=true;
-  }
+  for(const p of [pages[14],pages[15]])repaintPlate(p,{time:0,approach:0,reduced},true);
   descentActive=false;
  }
  // P21–22 (低血ボルト): deterministic low-voltage CRT discharge bursts (continuous while visible).
  const voltTime=renderedSpreads.has(11)?spreadSec(11)+.001:0;
  const nextVolt=lowVoltageBurst(voltTime,reduced);
  if(nextVolt!==lastVoltage){
-  for(const p of [pages[20],pages[21]]){
-   paint(p,tex[p.id].canvas,assets,{time:voltTime,approach:0,reduced});
-   tex[p.id].texture.needsUpdate=true;
-  }
+  for(const p of [pages[20],pages[21]])repaintPlate(p,{time:voltTime,approach:0,reduced},true);
   lastVoltage=nextVolt;
  }
  // P31–32 (ろんりねす fossil spread): slow 6s 哀愁濃度 breathing tide.
  if(!reduced&&renderedSpreads.has(16)){
   if(!fossilActive||now-lastFossilPaint>=42){
-   for(const p of [pages[30],pages[31]]){
-    paint(p,tex[p.id].canvas,assets,{time:spreadSec(16),approach:0,reduced});
-    tex[p.id].texture.needsUpdate=true;
-   }
+   for(const p of [pages[30],pages[31]])repaintPlate(p,{time:spreadSec(16),approach:0,reduced},true);
    lastFossilPaint=now;fossilActive=true;
   }
  }else if(fossilActive){
-  for(const p of [pages[30],pages[31]]){
-   paint(p,tex[p.id].canvas,assets,{time:0,approach:0,reduced});
-   tex[p.id].texture.needsUpdate=true;
-  }
+  for(const p of [pages[30],pages[31]])repaintPlate(p,{time:0,approach:0,reduced},true);
   fossilActive=false;
  }
- const seepPage=[...renderedPages].find(p=>tex[p.id].lampOff);
- lampIntensity.value=seepPage?getBrokenBulbIntensity(spreadSec(spreadOf(seepPage)),reduced):1;
- const activeFadePages=[...renderedPages].filter(p=>p.interaction==='fade');
+ let seepPage:Page|undefined;
+ activeFadePages.length=0;
+ activeGlowPages.length=0;
+ for(const p of renderedPages){
+  if(!seepPage&&tex[p.id]?.lampOff)seepPage=p;
+  if(p.interaction==='fade')activeFadePages.push(p);
+  else if(p.interaction==='glow')activeGlowPages.push(p);
+ }
+ const nextLamp=seepPage?getBrokenBulbIntensity(spreadSec(spreadOf(seepPage)),reduced):1;
+ if(nextLamp!==lampIntensity.value){lampIntensity.value=nextLamp;needsRender=true;}
  if(activeFadePages.length){
   if(!fadeActive||now-lastFadePaint>=100){
-   for(const p of activeFadePages){
-    paint(p,tex[p.id].canvas,assets,{time:spreadSec(spreadOf(p)),approach,reduced});
-    tex[p.id].texture.needsUpdate=true;
-   }
+   for(const p of activeFadePages)repaintPlate(p,{time:spreadSec(spreadOf(p)),approach,reduced},true);
    lastFadePaint=now;fadeActive=true;
   }
  }else fadeActive=false;
- const activeGlowPages=[...renderedPages].filter(p=>p.interaction==='glow');
  if(activeGlowPages.length){
   const glowTime=spreadSec(spreadOf(activeGlowPages[0]));
   const glowCadence=glowTime<THUNDER_DURATION?33:42;
   if((!reduced&&(!glowActive||now-lastGlowPaint>=glowCadence))||(reduced&&!glowFinished)){
-   for(const p of activeGlowPages){
-    paint(p,tex[p.id].canvas,assets,{time:reduced?THUNDER_DURATION:glowTime,approach,reduced});
-    tex[p.id].texture.needsUpdate=true;
-   }
+   for(const p of activeGlowPages)repaintPlate(p,{time:reduced?THUNDER_DURATION:glowTime,approach,reduced},true);
    lastGlowPaint=now;glowActive=true;
    if(reduced)glowFinished=true;
   }
  }else{glowActive=false;glowFinished=false;}
- renderer.render(scene,camera);}
+ if(needsRender){
+  if(needsShadow){renderer.shadowMap.needsUpdate=true;needsShadow=false;}
+  renderer.render(scene,camera);
+  needsRender=false;
+ }
+ }
  frame=requestAnimationFrame(animate);
  const go=(dir:number)=>{curlTilt=0;if(index===max()&&dir>0){clearHold();holdActive=false;down=null;for(const item of carried)releaseCarried(item);carried.length=0;index=0;turn=null;settle();}else start(dir);};
  const canStartTurn=()=>!destroyed&&!document.hidden&&!turn&&!carried.length&&!down&&!handDrag;
  const canCarryPinchTurn=()=>!!turn&&!turn.drag&&turn.target===1&&turn.p>=.68&&!boundary(turn);
- const canPinch=()=>!reduced&&!destroyed&&!document.hidden&&!down&&!handDrag&&(canStartTurn()||canCarryPinchTurn());
+ const canPinch=()=>!reduced&&!destroyed&&!document.hidden&&!down&&!handDrag&&!paperDrag&&(canStartTurn()||canCarryPinchTurn());
+ const canSwipe=()=>!destroyed&&!document.hidden&&!down&&!handDrag&&!paperDrag&&(canStartTurn()||canCarryPinchTurn());
  const freshGesture=(time:number)=>time>=Math.max(lastSettled,lastManualInput);
+ function onSwipe(dir:-1|1,time:number){
+  if(destroyed||!canSwipe()||!freshGesture(time))return;
+  const baseIndex=canCarryPinchTurn()?turn!.to:index;
+  if(baseIndex+dir<0||baseIndex+dir>max())return;
+  if(canCarryPinchTurn())carryAndCommit();
+  if(turn)return;
+  curlTilt=0;
+  nameTarget=0;hoverDir=0;hoverProgress=0;lastHoverDir=0;proximity=0;
+  start(dir);
+ }
  function updateHandDrag(x:number,y:number,time:number,opening=false){
   if(!handDrag)return;
   const dx=x-handDrag.x,dy=y-handDrag.y;
@@ -460,13 +595,17 @@ export async function createBook(host:HTMLElement,onChange:(index:number)=>void,
   if(turn?.drag&&handDrag.direction!==undefined){
    const nextP=pinchDragProgress(dx,handDrag.direction,handDrag.palm);
    handDrag.targetP=nextP;
+   handDrag.lastSampleAt=performance.now();
    handDrag.targetTilt=THREE.MathUtils.clamp(-.16+dy*.9,-.55,.55);
    if(!opening){
     handDrag.samples.push({t:time,p:nextP});
-    while(handDrag.samples.length>2&&time-handDrag.samples[0].t>95)handDrag.samples.shift();
+    while(handDrag.samples.length>2&&time-handDrag.samples[0].t>110)handDrag.samples.shift();
     const first=handDrag.samples[0];
     const dtSec=(time-first.t)/1000;
-    if(dtSec>=.016)handDrag.velocityP=(nextP-first.p)/dtSec;
+    if(dtSec>=.016){
+     const rawVel=(nextP-first.p)/dtSec;
+     handDrag.velocityP+=(rawVel-handDrag.velocityP)*.45;
+    }
    }
   }
  }
@@ -475,7 +614,7 @@ export async function createBook(host:HTMLElement,onChange:(index:number)=>void,
   if(event.kind==='grab'){
    if(!canPinch()||!freshGesture(time))return false;
    const anchorX=event.anchorX??event.x,anchorY=event.anchorY??event.y;
-   handDrag={x:anchorX,y:anchorY,palm:event.palm,targetP:0,targetTilt:-.16,velocityP:0,samples:[]};
+   handDrag={x:anchorX,y:anchorY,palm:event.palm,targetP:0,targetTilt:-.16,velocityP:0,renderVelP:0,lastSampleAt:performance.now(),samples:[]};
    nameTarget=0;hoverDir=0;hoverProgress=0;lastHoverDir=0;proximity=0;
    if(anchorX!==event.x||anchorY!==event.y)updateHandDrag(event.x,event.y,time,false);
    return true;
@@ -503,6 +642,11 @@ export async function createBook(host:HTMLElement,onChange:(index:number)=>void,
     start(dir);
     setTurnDuration(1080);
    }
+  }else if(event.kind==='cancel'&&turn?.drag){
+   const progress=Math.max(turn.p,releaseState.targetP);
+   const vel=releaseState.velocityP;
+   const commit=vel>=-.25&&(progress>=.42||(progress>=.25&&vel>.40));
+   releaseDrag(commit?1:0,commit?vel:0);
   }else{
    releaseDrag(0);
   }
@@ -580,10 +724,11 @@ export async function createBook(host:HTMLElement,onChange:(index:number)=>void,
  document.addEventListener('visibilitychange',redCornerVisibility);
  window.addEventListener('pagehide',clearRedCornerTurns);
  const stopHandCamera=startHandCamera({
-  onRedCornerTurn,
-  onPinch,canPinch,onPaper,canPaper,
+  onSwipe,onRedCornerTurn,
+  onPinch,canSwipe,canPinch,onPaper,canPaper,
  });
  return {go:dir=>{takeManualControl();go(dir);},setReduced:v=>{reduced=v;
-  for(const p of visible)if(p.interaction==='glow'){paint(p,tex[p.id].canvas,assets,{time:THUNDER_DURATION,approach:0,reduced});tex[p.id].texture.needsUpdate=true;}glowFinished=true;
-  if(v){takeManualControl();clearHold();holdActive=false;down=null;for(const item of carried)releaseCarried(item);carried.length=0;if(turn){index=turn.target===1?turn.to:turn.from;turn=null;settle();}}},destroy:()=>{destroyed=true;clearRedCornerTurns();document.removeEventListener('visibilitychange',redCornerVisibility);window.removeEventListener('pagehide',clearRedCornerTurns);stopHandCamera();clearHold();cancelAnimationFrame(frame);for(const item of carried)releaseCarried(item);ro.disconnect();for(const t of tex){t.texture.dispose();t.lampOff?.dispose();t.embossMap?.dispose();t.craftMap?.dispose();}scene.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});materials.forEach(m=>m.dispose());grain.dispose();renderer.dispose();renderer.domElement.remove();}};
+  for(const p of visible)if(p.interaction==='glow'){repaintPlate(p,{time:THUNDER_DURATION,approach:0,reduced},true);}glowFinished=true;
+  if(v){takeManualControl();clearHold();holdActive=false;down=null;for(const item of carried)releaseCarried(item);carried.length=0;if(turn){index=turn.target===1?turn.to:turn.from;turn=null;settle();}}
+  markDirty(true);},destroy:()=>{destroyed=true;cancelPrefetch();clearRedCornerTurns();document.removeEventListener('visibilitychange',redCornerVisibility);window.removeEventListener('pagehide',clearRedCornerTurns);renderer.domElement.removeEventListener('webglcontextlost',onContextLost);renderer.domElement.removeEventListener('webglcontextrestored',onContextRestored);stopHandCamera();clearHold();cancelAnimationFrame(frame);for(const item of carried)releaseCarried(item);ro.disconnect();for(const t of tex){if(!t)continue;t.texture.dispose();t.lampOff?.dispose();t.embossMap?.dispose();t.craftMap?.dispose();t.canvas.width=0;t.canvas.height=0;}const disposedGeos=new Set<THREE.BufferGeometry>();scene.traverse(o=>{if(o instanceof THREE.Mesh&&!disposedGeos.has(o.geometry)){disposedGeos.add(o.geometry);o.geometry.dispose();}});materials.forEach(m=>m.dispose());grain.dispose();renderer.dispose();renderer.domElement.remove();}};
 }

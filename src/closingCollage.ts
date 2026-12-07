@@ -153,18 +153,37 @@ function drawFrame(
   c.restore();
 }
 
+type GlyphBox = { left: number; width: number; ascent: number; height: number };
+const glyphBoxCache = new Map<string, GlyphBox>();
+
+function measureGlyphBox(c: CanvasRenderingContext2D, title: string): GlyphBox {
+  const key = `${c.font}|${title}`;
+  let box = glyphBoxCache.get(key);
+  if (!box) {
+    const m = c.measureText(title);
+    box = {
+      left: m.actualBoundingBoxLeft,
+      width: Math.max(1, m.actualBoundingBoxLeft + m.actualBoundingBoxRight),
+      ascent: m.actualBoundingBoxAscent,
+      height: Math.max(1, m.actualBoundingBoxAscent + m.actualBoundingBoxDescent),
+    };
+    glyphBoxCache.set(key, box);
+  }
+  return box;
+}
+
 function fitted(c: CanvasRenderingContext2D, title: string, x: number, y: number, width: number, height: number, center = false) {
-  const m = c.measureText(title);
-  const widthFit = width / (m.actualBoundingBoxLeft + m.actualBoundingBoxRight);
-  const heightFit = height / (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent);
+  const m = measureGlyphBox(c, title);
+  const widthFit = width / m.width;
+  const heightFit = height / m.height;
   const sx = Math.min(widthFit, heightFit * 1.42);
   const sy = Math.min(heightFit, widthFit * 1.6);
-  const glyphWidth = (m.actualBoundingBoxLeft + m.actualBoundingBoxRight) * sx;
-  const glyphHeight = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) * sy;
+  const glyphWidth = m.width * sx;
+  const glyphHeight = m.height * sy;
   c.save();
   c.translate(x + (center ? (width - glyphWidth) / 2 : 0), y + (height - glyphHeight) / 2);
   c.scale(sx, sy);
-  c.fillText(title, m.actualBoundingBoxLeft, m.actualBoundingBoxAscent);
+  c.fillText(title, m.left, m.ascent);
   c.restore();
 }
 

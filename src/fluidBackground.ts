@@ -233,21 +233,58 @@ void main() {
 }
 `;
 
-const READBACK_SHADER_SRC = `
+const GLYPH_STATE_SHADER_SRC = `
 precision highp float;
 precision highp sampler2D;
 varying vec2 vUv;
 uniform sampler2D uField;
+uniform sampler2D uPrevState;
+uniform float uPaletteMax;
+uniform float uThreshold;
 
 void main() {
-  float value = clamp(texture2D(uField, vUv).r, 0.0, 1.0);
-  float hi = floor(value * 255.0) / 255.0;
-  float lo = fract(value * 255.0);
-  gl_FragColor = vec4(hi, lo, 0.0, 1.0);
+  float level = clamp(texture2D(uField, vUv).r, 0.0, 1.0);
+  float bucket = min(uPaletteMax, floor(level * uPaletteMax));
+  vec4 prev = texture2D(uPrevState, vUv);
+  float prevBucket = floor(prev.r * 255.0 + 0.5);
+  float prevLevel = prev.g;
+  float initialized = prev.b;
+
+  if (initialized > 0.5 && bucket > 0.5 && abs(level - prevLevel) < uThreshold) {
+    gl_FragColor = prev;
+  } else {
+    gl_FragColor = vec4(bucket / 255.0, level, 1.0, 1.0);
+  }
 }
 `;
 
-function compileShader(gl: WebGLRenderingContext, source: string, type: number): WebGLShader {
+const GLYPH_RENDER_SHADER_SRC = `
+precision highp float;
+precision highp sampler2D;
+varying vec2 vUv;
+uniform sampler2D uGlyphState;
+uniform sampler2D uGlyphAtlas;
+uniform vec2 uGridSize;
+uniform float uPaletteLength;
+
+void main() {
+  vec2 gridPos = vUv * uGridSize;
+  vec2 cellIndex = floor(gridPos);
+  vec2 cellUv = fract(gridPos);
+  vec2 stateUv = (cellIndex + 0.5) / uGridSize;
+  float bucket = floor(texture2D(uGlyphState, stateUv).r * 255.0 + 0.5);
+  if (bucket < 0.5) {
+    gl_FragColor = vec4(0.0);
+    return;
+  }
+  vec2 atlasUv = vec2((bucket + cellUv.x) / uPaletteLength, 1.0 - cellUv.y);
+  gl_FragColor = texture2D(uGlyphAtlas, atlasUv);
+}
+`;
+
+type GLContext = WebGLRenderingContext | WebGL2RenderingContext;
+
+function compileShader(gl: GLContext, source: string, type: number): WebGLShader {
   const shader = gl.createShader(type);
   if (!shader) throw new Error('Unable to create a WebGL shader.');
   gl.shaderSource(shader, source);
@@ -260,7 +297,7 @@ function compileShader(gl: WebGLRenderingContext, source: string, type: number):
   return shader;
 }
 
-function linkProgram(gl: WebGLRenderingContext, vertexShader: WebGLShader, fragmentSource: string): ShaderProgram {
+function linkProgram(gl: GLContext, vertexShader: WebGLShader, fragmentSource: string): ShaderProgram {
   const fragmentShader = compileShader(gl, fragmentSource, gl.FRAGMENT_SHADER);
   const program = gl.createProgram();
   if (!program) {
@@ -325,35 +362,67 @@ class AmbientEnvelope {
 }
 
 class FluidSolver {
-  private readonly gl: WebGLRenderingContext;
+  private readonly gl: GLContext;
+  private readonly simInternalFormat: number;
+  private readonly simFormat: number;
+  private readonly simType: number;
   private readonly programs: ShaderProgram[] = [];
   private readonly splatProgram: ShaderProgram;
   private readonly divergenceProgram: ShaderProgram;
   private readonly pressureProgram: ShaderProgram;
   private readonly gradientSubtractProgram: ShaderProgram;
   private readonly advectionProgram: ShaderProgram;
-  private readonly readbackProgram: ShaderProgram;
+  private readonly glyphStateProgram: ShaderProgram;
+  private readonly glyphRenderProgram: ShaderProgram;
   private quadVertexBuffer: WebGLBuffer | null = null;
   private quadIndexBuffer: WebGLBuffer | null = null;
+  private glyphAtlasTexture: WebGLTexture | null = null;
+  private paletteLength = 1;
   private dyeField?: PingPongTarget;
   private velocityField?: PingPongTarget;
   private divergenceField?: RenderTarget;
   private pressureField?: PingPongTarget;
-  private readbackTarget?: RenderTarget;
-  private readColumns = 0;
-  private readRows = 0;
-  private rawBytes = new Uint8Array(0);
-  private brightness = new Float32Array(0);
+  private glyphStateField?: PingPongTarget;
+  private gridColumns = 0;
+  private gridRows = 0;
 
   constructor(canvas: HTMLCanvasElement) {
-    const gl = canvas.getContext('webgl', { premultipliedAlpha: false, alpha: true });
-    if (!gl) throw new Error('WebGL is unavailable.');
-    if (!gl.getExtension('OES_texture_float')) {
-      throw new Error('Floating-point WebGL textures are unavailable.');
+    const contextAttrs: WebGLContextAttributes = {
+      premultipliedAlpha: true,
+      alpha: true,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      powerPreference: 'high-performance',
+    };
+    const gl2 = canvas.getContext('webgl2', contextAttrs);
+    if (gl2 && gl2.getExtension('EXT_color_buffer_float')) {
+      this.gl = gl2;
+      this.simInternalFormat = gl2.RGBA16F;
+      this.simFormat = gl2.RGBA;
+      this.simType = gl2.HALF_FLOAT;
+    } else {
+      const gl1 = gl2 ?? canvas.getContext('webgl', contextAttrs);
+      if (!gl1) throw new Error('WebGL is unavailable.');
+      this.gl = gl1;
+      const halfFloatExt = gl1.getExtension('OES_texture_half_float');
+      const halfColorExt = halfFloatExt ? gl1.getExtension('EXT_color_buffer_half_float') : null;
+      if (halfFloatExt && halfColorExt) {
+        this.simInternalFormat = gl1.RGBA;
+        this.simFormat = gl1.RGBA;
+        this.simType = halfFloatExt.HALF_FLOAT_OES;
+      } else {
+        if (!gl1.getExtension('OES_texture_float')) {
+          throw new Error('Floating-point WebGL textures are unavailable.');
+        }
+        gl1.getExtension('WEBGL_color_buffer_float');
+        this.simInternalFormat = gl1.RGBA;
+        this.simFormat = gl1.RGBA;
+        this.simType = gl1.FLOAT;
+      }
     }
-    this.gl = gl;
-    gl.getExtension('WEBGL_color_buffer_float');
 
+    const gl = this.gl;
     const vertexShader = compileShader(gl, VERTEX_SHADER_SRC, gl.VERTEX_SHADER);
     try {
       const register = (fragmentSource: string): ShaderProgram => {
@@ -367,7 +436,8 @@ class FluidSolver {
       this.pressureProgram = register(PRESSURE_SHADER_SRC);
       this.gradientSubtractProgram = register(GRADIENT_SUBTRACT_SHADER_SRC);
       this.advectionProgram = register(ADVECTION_SHADER_SRC);
-      this.readbackProgram = register(READBACK_SHADER_SRC);
+      this.glyphStateProgram = register(GLYPH_STATE_SHADER_SRC);
+      this.glyphRenderProgram = register(GLYPH_RENDER_SHADER_SRC);
 
       this.quadVertexBuffer = gl.createBuffer();
       this.quadIndexBuffer = gl.createBuffer();
@@ -379,6 +449,10 @@ class FluidSolver {
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, -1, 1, 1, 1, 1, -1]), gl.STATIC_DRAW);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.quadIndexBuffer);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array([0, 1, 2, 0, 2, 3]), gl.STATIC_DRAW);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.enableVertexAttribArray(0);
+      gl.disable(gl.BLEND);
+      gl.disable(gl.DEPTH_TEST);
     } catch (error) {
       this.destroy();
       throw error;
@@ -387,17 +461,37 @@ class FluidSolver {
     }
   }
 
+  setGlyphAtlas(atlasCanvas: HTMLCanvasElement, paletteLength: number): void {
+    const gl = this.gl;
+    if (this.glyphAtlasTexture) gl.deleteTexture(this.glyphAtlasTexture);
+    const texture = gl.createTexture();
+    if (!texture) throw new Error('Unable to create glyph atlas texture.');
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlasCanvas);
+    this.glyphAtlasTexture = texture;
+    this.paletteLength = Math.max(1, paletteLength);
+  }
+
   resize(simWidth: number, simHeight: number, sampleCols = simWidth, sampleRows = simHeight): void {
     this.deleteTargets();
-    this.readColumns = sampleCols;
-    this.readRows = sampleRows;
+    this.gridColumns = sampleCols;
+    this.gridRows = sampleRows;
     this.dyeField = this.createPingPongTarget(simWidth, simHeight);
     this.velocityField = this.createPingPongTarget(simWidth, simHeight);
     this.divergenceField = this.createTarget(simWidth, simHeight);
     this.pressureField = this.createPingPongTarget(simWidth, simHeight);
-    this.readbackTarget = this.createTarget(sampleCols, sampleRows, this.gl.UNSIGNED_BYTE);
-    this.rawBytes = new Uint8Array(sampleCols * sampleRows * 4);
-    this.brightness = new Float32Array(sampleCols * sampleRows);
+    this.glyphStateField = this.createPingPongTarget(
+      sampleCols,
+      sampleRows,
+      this.gl.RGBA,
+      this.gl.RGBA,
+      this.gl.UNSIGNED_BYTE,
+    );
   }
 
   splat(
@@ -485,26 +579,45 @@ class FluidSolver {
     dye.swap();
   }
 
-  readBrightness(): Float32Array {
+  renderGlyphs(brightnessThreshold: number): void {
     const gl = this.gl;
+    if (!this.glyphAtlasTexture) return;
     const dye = this.requireTarget(this.dyeField);
-    const sample = this.requireTarget(this.readbackTarget);
+    const state = this.requireTarget(this.glyphStateField);
 
-    gl.useProgram(this.readbackProgram.program);
-    gl.uniform1i(this.readbackProgram.uniforms.uField, dye.read().attach(0));
-    this.blit(sample);
+    gl.useProgram(this.glyphStateProgram.program);
+    gl.uniform1i(this.glyphStateProgram.uniforms.uField, dye.read().attach(0));
+    gl.uniform1i(this.glyphStateProgram.uniforms.uPrevState, state.read().attach(1));
+    gl.uniform1f(this.glyphStateProgram.uniforms.uPaletteMax, Math.max(1, this.paletteLength - 1));
+    gl.uniform1f(this.glyphStateProgram.uniforms.uThreshold, brightnessThreshold);
+    this.blit(state.write());
+    state.swap();
 
-    gl.bindFramebuffer(gl.FRAMEBUFFER, sample.fbo);
-    gl.readPixels(0, 0, this.readColumns, this.readRows, gl.RGBA, gl.UNSIGNED_BYTE, this.rawBytes);
-    for (let i = 0; i < this.brightness.length; i++) {
-      this.brightness[i] = (this.rawBytes[4 * i] + this.rawBytes[4 * i + 1] / 255) / 255;
-    }
-    return this.brightness;
+    gl.useProgram(this.glyphRenderProgram.program);
+    gl.uniform1i(this.glyphRenderProgram.uniforms.uGlyphState, state.read().attach(0));
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, this.glyphAtlasTexture);
+    gl.uniform1i(this.glyphRenderProgram.uniforms.uGlyphAtlas, 1);
+    gl.uniform2f(this.glyphRenderProgram.uniforms.uGridSize, this.gridColumns, this.gridRows);
+    gl.uniform1f(this.glyphRenderProgram.uniforms.uPaletteLength, this.paletteLength);
+    this.blit();
+  }
+
+  clearScreen(): void {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
   }
 
   destroy(): void {
     const gl = this.gl;
     this.deleteTargets();
+    if (this.glyphAtlasTexture) {
+      gl.deleteTexture(this.glyphAtlasTexture);
+      this.glyphAtlasTexture = null;
+    }
     for (const { program } of this.programs) gl.deleteProgram(program);
     this.programs.length = 0;
     gl.deleteBuffer(this.quadVertexBuffer);
@@ -520,10 +633,6 @@ class FluidSolver {
 
   private blit(target?: RenderTarget): void {
     const gl = this.gl;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.quadVertexBuffer);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.quadIndexBuffer);
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    gl.enableVertexAttribArray(0);
     if (target) {
       gl.viewport(0, 0, target.width, target.height);
       gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
@@ -534,7 +643,13 @@ class FluidSolver {
     gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
   }
 
-  private createTarget(width: number, height: number, type: number = this.gl.FLOAT): RenderTarget {
+  private createTarget(
+    width: number,
+    height: number,
+    internalFormat: number = this.simInternalFormat,
+    format: number = this.simFormat,
+    type: number = this.simType,
+  ): RenderTarget {
     const gl = this.gl;
     const texture = gl.createTexture();
     const fbo = gl.createFramebuffer();
@@ -550,7 +665,7 @@ class FluidSolver {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, type, null);
+    gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, width, height, 0, format, type, null);
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
@@ -561,6 +676,7 @@ class FluidSolver {
     }
 
     gl.viewport(0, 0, width, height);
+    gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
 
     return {
@@ -576,11 +692,17 @@ class FluidSolver {
     };
   }
 
-  private createPingPongTarget(width: number, height: number): PingPongTarget {
-    let front = this.createTarget(width, height);
+  private createPingPongTarget(
+    width: number,
+    height: number,
+    internalFormat: number = this.simInternalFormat,
+    format: number = this.simFormat,
+    type: number = this.simType,
+  ): PingPongTarget {
+    let front = this.createTarget(width, height, internalFormat, format, type);
     let back: RenderTarget;
     try {
-      back = this.createTarget(width, height);
+      back = this.createTarget(width, height, internalFormat, format, type);
     } catch (error) {
       this.deleteTarget(front);
       throw error;
@@ -615,12 +737,12 @@ class FluidSolver {
     this.deletePingPongTarget(this.velocityField);
     this.deleteTarget(this.divergenceField);
     this.deletePingPongTarget(this.pressureField);
-    this.deleteTarget(this.readbackTarget);
+    this.deletePingPongTarget(this.glyphStateField);
     this.dyeField = undefined;
     this.velocityField = undefined;
     this.divergenceField = undefined;
     this.pressureField = undefined;
-    this.readbackTarget = undefined;
+    this.glyphStateField = undefined;
   }
 }
 
@@ -747,6 +869,44 @@ function computeGridLayout(
   };
 }
 
+function buildGlyphAtlasCanvas(
+  glyphs: readonly string[],
+  layout: GridLayout,
+  fontFamily: string,
+  color: string,
+  dpr: number,
+  clipCells: boolean,
+): HTMLCanvasElement {
+  const cellW = Math.max(1, Math.round(layout.cellWidth * dpr));
+  const cellH = Math.max(1, Math.round(layout.cellHeight * dpr));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, glyphs.length * cellW);
+  canvas.height = cellH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.font = `100 ${layout.fontSize * dpr}px ${fontFamily}`;
+  ctx.fillStyle = color;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  for (let i = 0; i < glyphs.length; i++) {
+    const ch = glyphs[i];
+    if (ch === ' ') continue;
+    const x = i * cellW;
+    ctx.save();
+    if (clipCells) {
+      ctx.beginPath();
+      ctx.rect(x, 0, cellW, cellH);
+      ctx.clip();
+    }
+    ctx.fillText(ch, x + cellW * 0.5, cellH * 0.5);
+    ctx.restore();
+  }
+  return canvas;
+}
+
 class FluidBackgroundController {
   private readonly config: FluidConfig;
   private readonly stage: HTMLElement;
@@ -763,10 +923,11 @@ class FluidBackgroundController {
 
   private solver?: FluidSolver;
   private layout?: GridLayout;
-  private spans: HTMLSpanElement[] = [];
   private sortedChars: string[] = [' '];
-  private lastChars: string[] = [];
-  private lastBrightness = new Float32Array(0);
+  private fontFamily = 'BackgroundPaper, monospace';
+  private glyphColor = '#B9A2CF';
+  private atlasDpr = 0;
+  private atlasFontSize = 0;
   private simColumns = 0;
   private accumulator = 0;
   private animationFrame = 0;
@@ -837,8 +998,10 @@ class FluidBackgroundController {
     try {
       await document.fonts.ready;
       if (!this.shouldAnimate) return;
-      const fontFamily = getComputedStyle(this.stage).fontFamily;
-      this.sortedChars = sortGlyphsByLuminance(this.config.chars, fontFamily);
+      const style = getComputedStyle(this.frame);
+      this.fontFamily = style.fontFamily || 'BackgroundPaper, monospace';
+      this.glyphColor = style.color || '#B9A2CF';
+      this.sortedChars = sortGlyphsByLuminance(this.config.chars, this.fontFamily);
       this.solver = new FluidSolver(this.canvas);
       this.buildGrid();
     } catch (error) {
@@ -855,10 +1018,9 @@ class FluidBackgroundController {
     this.solver?.destroy();
     this.solver = undefined;
     this.layout = undefined;
+    this.atlasDpr = 0;
+    this.atlasFontSize = 0;
     this.grid.replaceChildren();
-    this.spans = [];
-    this.lastChars = [];
-    this.lastBrightness = new Float32Array(0);
     this.pointer.reset();
     this.ambientReady = false;
   }
@@ -919,11 +1081,12 @@ class FluidBackgroundController {
     if (this.destroyed) return;
     cancelAnimationFrame(this.animationFrame);
     this.animationFrame = 0;
-    this.grid.style.visibility = this.reducedMotion?.matches ? 'hidden' : '';
+    this.canvas.style.visibility = this.reducedMotion?.matches ? 'hidden' : '';
 
     if (!this.shouldAnimate) {
       this.pointer.reset();
       this.accumulator = 0;
+      if (this.reducedMotion?.matches) this.solver?.clearScreen();
       return;
     }
     if (!this.solver && !this.initializing) {
@@ -956,43 +1119,50 @@ class FluidBackgroundController {
     );
     this.frame.style.left = `${next.offsetX}px`;
 
-    if (this.layout && this.layout.columns === next.columns && this.layout.rows === next.rows) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const targetCanvasW = Math.max(1, Math.round(next.width * dpr));
+    const targetCanvasH = Math.max(1, Math.round(next.height * dpr));
+
+    if (
+      this.layout &&
+      this.layout.columns === next.columns &&
+      this.layout.rows === next.rows &&
+      this.canvas.width === targetCanvasW &&
+      this.canvas.height === targetCanvasH &&
+      this.atlasDpr === dpr
+    ) {
       this.layout = next;
       return;
     }
 
     this.layout = next;
-    const { columns, rows, cellWidth, cellHeight, fontSize, width, height } = next;
+    const { columns, rows, width, height } = next;
 
     this.frame.style.width = `${width}px`;
     this.frame.style.height = `${height}px`;
-    this.canvas.width = columns;
-    this.canvas.height = rows;
-    this.grid.style.gridTemplateColumns = `repeat(${columns}, ${cellWidth}px)`;
-    this.grid.style.gridTemplateRows = `repeat(${rows}, ${cellHeight}px)`;
-    this.grid.style.fontSize = `${fontSize}px`;
-    this.grid.style.setProperty(
-      '--letter-cell-overflow',
-      this.config.grid.clipCells ? 'hidden' : 'visible',
-    );
+    this.canvas.width = targetCanvasW;
+    this.canvas.height = targetCanvasH;
 
-    const fragment = document.createDocumentFragment();
-    const totalCells = columns * rows;
-    this.spans = new Array<HTMLSpanElement>(totalCells);
-    this.lastChars = new Array<string>(totalCells).fill('');
-    this.lastBrightness = new Float32Array(totalCells).fill(-1);
-
-    for (let i = 0; i < totalCells; i++) {
-      const span = document.createElement('span');
-      span.textContent = ' ';
-      this.spans[i] = span;
-      fragment.appendChild(span);
+    if (this.atlasDpr !== dpr || this.atlasFontSize !== next.fontSize) {
+      const atlasCanvas = buildGlyphAtlasCanvas(
+        this.sortedChars,
+        next,
+        this.fontFamily,
+        this.glyphColor,
+        dpr,
+        this.config.grid.clipCells,
+      );
+      solver.setGlyphAtlas(atlasCanvas, this.sortedChars.length);
+      atlasCanvas.width = 0;
+      atlasCanvas.height = 0;
+      this.atlasDpr = dpr;
+      this.atlasFontSize = next.fontSize;
     }
-    this.grid.replaceChildren(fragment);
 
     this.simColumns = columns;
     const simRows = Math.max(1, Math.round((this.simColumns * height) / width));
     solver.resize(this.simColumns, simRows, columns, rows);
+    solver.clearScreen();
     this.accumulator = 0;
     this.clock.reset();
     this.pointer.reset();
@@ -1058,7 +1228,7 @@ class FluidBackgroundController {
       });
     }
 
-    if (steps > 0) this.updateGlyphs(solver.readBrightness());
+    if (steps > 0) solver.renderGlyphs(this.config.brightnessThreshold);
     this.animationFrame = requestAnimationFrame(this.render);
   }
 
@@ -1107,30 +1277,6 @@ class FluidBackgroundController {
       this.splat(tracker.x, tracker.y, vx, vy, intensity, path.size);
     });
     this.ambientReady = true;
-  }
-
-  private updateGlyphs(field: Float32Array): void {
-    const layout = this.layout;
-    if (!layout) return;
-
-    const paletteLength = this.sortedChars.length;
-    for (let row = 0; row < layout.rows; row++) {
-      const flippedRow = layout.rows - 1 - row;
-      for (let col = 0; col < layout.columns; col++) {
-        const index = row * layout.columns + col;
-        const level = Math.min(1, field[flippedRow * layout.columns + col]);
-        const bucket = Math.min(paletteLength - 1, Math.floor(level * (paletteLength - 1)));
-        if (bucket > 0 && Math.abs(level - this.lastBrightness[index]) < this.config.brightnessThreshold) {
-          continue;
-        }
-        const glyph = this.sortedChars[bucket];
-        if (glyph !== this.lastChars[index]) {
-          this.spans[index].textContent = glyph;
-          this.lastChars[index] = glyph;
-        }
-        this.lastBrightness[index] = level;
-      }
-    }
   }
 }
 

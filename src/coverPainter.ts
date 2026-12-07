@@ -19,12 +19,13 @@ export function paintCover(c:CanvasRenderingContext2D,back:boolean,assets:Record
  let embossMap:THREE.DataTexture|undefined;
  if(!back){
   const mask=document.createElement('canvas');mask.width=w;mask.height=h;
-  const m=mask.getContext('2d')!;
+  const m=mask.getContext('2d',{willReadFrequently:true})!;
   type('CARAPACE',79,132,'#fff',786,m);
   type('AN ATLAS OF INNER WORLDS',225,31,'#fff',748,m);
   type('An Interactive Art Book',1074,48,'#fff',650,m);
   type('VOL. 01 / OPEN TO FEEL',1145,27,'#fff',458,m);
   embossMap=embossCover(c,m,w,h);
+  mask.width=0;mask.height=0;
   rule(1051,596);
   rule(1197,596);
  }else{
@@ -38,6 +39,7 @@ export function paintCover(c:CanvasRenderingContext2D,back:boolean,assets:Record
  let seed=417;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  for(let i=0;i<2800;i++)t.fillRect(random()*w,random()*h,.7+random()*1.5,.5+random());
  t.restore();c.save();c.filter='blur(0.8px)';c.globalAlpha=.96;c.drawImage(inkPlate,0,0);c.restore();
+ inkPlate.width=0;inkPlate.height=0;
  return embossMap;
 }
 

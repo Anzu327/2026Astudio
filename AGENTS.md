@@ -278,3 +278,9 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 
 - Supersedes the earlier varied/dimmer reading-page base colors (`#ede7da`, `#dfe2de`, `#d7dcda`, `#dad8d0`, `#f3efe6`, `#f0ece3`, `#eee9de`) and P19–20's `#f0ece1` paper base: unify P01–02, P05–06, P11–12, P17–18, P19–20, P23–24, P29–30, and P35–36 to the same bright warm-white paper color (`#fffdf9`, matching P27–28).
 - Preserve each chapter's distinct physical paper textures in `src/printCraft.ts` (`laid-cotton`, `recycled-fiber`, `drafting-mineral`, `coarse-industrial`), P19–20's existing 3D material craft in `src/spreadMaterialCraft.ts`, each chapter's deep ink and accent colors, P12's tipped-in cream slips (`#f7f3ea`), covers, chapter opening artwork, other response spreads, and P33–34 Keisoudo epilogue.
+
+## Audience CRT camera monitor
+
+- Show a compact retro CRT TV camera monitor (`src/handViewfinder.ts`) in the top-left corner during hand-gesture mode so visitors can confirm framing and pinch-drag gesture accuracy, dynamically maximized to the exact book-free left or top margin (`118–284px`, computed from the 3D book projection on resize) without obstructing the open spread.
+- Use a darkroom low-saturation phosphor CRT look (curved tube mask, horizontal scanlines, subtle glass glare, gentle rolling refresh band, `AV·01` OSD, bottom LED and micro speaker grille) with English status cues (`RAISE HAND`, `PINCH READY`, `DRAG ‹ ›`, `RELEASE →`, `OPEN & PINCH`, `CENTER HAND`) and a 2px drag progress meter.
+- Auto-dim to ~42% opacity after 4 seconds without a detected hand (restoring immediately when a hand enters view or on hover) and allow collapsing to a minimal `CRT` pill. Automatically hide whenever the triple-`C` developer diagnostics panel is open, in physical-book mode, or when no camera stream is active.

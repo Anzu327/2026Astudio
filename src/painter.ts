@@ -1424,24 +1424,33 @@ export function paint(page:Page,canvas:HTMLCanvasElement,assets:Assets,state:Pai
  applyPrintCraft(c,page);
  return body.filter(p=>Math.floor(p.x/W)===offset/W).map(p=>({page:page.id,role:spread===9||spread===11?'translation' as const:page.lang==='ja'?'excerpt' as const:'translation' as const,size:p.size,x:p.x-offset,y:p.y,width:p.width,bottom:p.y+p.height}));
 }
-export function pageTexture(page:Page,assets:Assets){
+export function buildPageCraft(page:Page,assets:Assets){
+ if(page.kind==='cover'||page.kind==='back')return undefined;
+ return buildSpreadMaterialCraft(page,assets);
+}
+export function pageTexture(page:Page,assets:Assets,skipCraft=false){
  const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
  const seep=page.originalId===13||page.originalId===14;
  let embossMap:THREE.DataTexture|undefined;
  let craftMap:THREE.DataTexture|undefined;
  let foilColor:string|undefined;
  let foilHolo=0;
+ let craftPending=false;
  if(page.kind==='cover'||page.kind==='back'){
   const c=canvas.getContext('2d')!;c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.clearRect(0,0,W,H);c.textBaseline='top';c.fillStyle=page.bg;c.fillRect(0,0,W,H);c.fillStyle=page.ink;
   embossMap=paintCover(c,page.kind==='back',assets);
  }else{
   paint(page,canvas,assets,{time:0,approach:0,reduced:seep});
-  const spreadCraft=buildSpreadMaterialCraft(page,assets);
-  if(spreadCraft){
-   embossMap=spreadCraft.embossMap;
-   craftMap=spreadCraft.craftMap;
-   foilColor=spreadCraft.foilColor;
-   foilHolo=spreadCraft.foilHolo??0;
+  if(skipCraft){
+   craftPending=true;
+  }else{
+   const spreadCraft=buildSpreadMaterialCraft(page,assets);
+   if(spreadCraft){
+    embossMap=spreadCraft.embossMap;
+    craftMap=spreadCraft.craftMap;
+    foilColor=spreadCraft.foilColor;
+    foilHolo=spreadCraft.foilHolo??0;
+   }
   }
  }
  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8;
@@ -1453,5 +1462,5 @@ export function pageTexture(page:Page,assets:Assets){
   applyPrintCraft(off.getContext('2d')!,page);
   lampOff=new THREE.CanvasTexture(off);lampOff.colorSpace=texture.colorSpace;lampOff.anisotropy=texture.anisotropy;
  }
- return {canvas,texture,lampOff,embossMap,craftMap,foilColor,foilHolo};
+ return {canvas,texture,lampOff,embossMap,craftMap,foilColor,foilHolo,craftPending};
 }

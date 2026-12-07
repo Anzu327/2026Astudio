@@ -108,13 +108,31 @@ function drawVertical(
   c.restore();
 }
 
+let maskSrcCanvas: HTMLCanvasElement | undefined;
+let maskSrcCtx: CanvasRenderingContext2D | null = null;
+let maskDstCanvas: HTMLCanvasElement | undefined;
+let maskDstCtx: CanvasRenderingContext2D | null = null;
+
+function getMaskScratch() {
+  if (!maskSrcCanvas) {
+    maskSrcCanvas = makeCanvas();
+    maskSrcCtx = maskSrcCanvas.getContext('2d', { willReadFrequently: true });
+  }
+  if (!maskDstCanvas) {
+    maskDstCanvas = makeCanvas();
+    maskDstCtx = maskDstCanvas.getContext('2d', { willReadFrequently: true });
+  }
+  return { src: maskSrcCanvas, sc: maskSrcCtx!, dst: maskDstCanvas, dc: maskDstCtx! };
+}
+
 function rasterMask(
   offset: number,
   blurPx: number,
   draw: (c: CanvasRenderingContext2D) => void,
 ): Uint8ClampedArray {
-  const src = makeCanvas();
-  const sc = src.getContext('2d')!;
+  const { src, sc, dc } = getMaskScratch();
+  sc.setTransform(1, 0, 0, 1, 0, 0);
+  sc.clearRect(0, 0, W, H);
   sc.save();
   sc.translate(-offset, 0);
   sc.textBaseline = 'top';
@@ -126,8 +144,8 @@ function rasterMask(
   if (blurPx <= 0) {
     return sc.getImageData(0, 0, W, H).data;
   }
-  const dst = makeCanvas();
-  const dc = dst.getContext('2d')!;
+  dc.setTransform(1, 0, 0, 1, 0, 0);
+  dc.clearRect(0, 0, W, H);
   dc.filter = `blur(${blurPx}px)`;
   dc.drawImage(src, 0, 0);
   dc.filter = 'none';

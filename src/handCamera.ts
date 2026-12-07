@@ -1,7 +1,8 @@
 /// <reference types="vite/client" />
 import HandWorker from './handCamera.worker?worker&inline';
-import {PINCH_LOSS_MS, type PinchEvent} from './handPinch';
+import {HAND_PINCH_LOSS_MS, PINCH_LOSS_MS, pinchDragDirection, pinchDragProgress, type PinchEvent} from './handPinch';
 import {createHandCameraDebug, type CameraMode, type PaperMethod} from './handCameraDebug';
+import {createHandViewfinder, type ViewfinderDragInfo} from './handViewfinder';
 import {calibratePageGeometry, createPhysicalPageTracker, type Marker, type MarkerPair, type PageTurnEvent} from './physicalPage';
 
 import type {createPageSurfaceTracker} from './pageSurface';
@@ -20,14 +21,16 @@ declare global {
 }
 
 type CameraControls = {
+  onSwipe: (direction: -1 | 1, time: number) => void;
   onRedCornerTurn: (direction: -1 | 1) => RedCornerTurnResult;
   onPinch: (event: PinchEvent, time: number) => boolean | void;
+  canSwipe: () => boolean;
   canPinch: () => boolean;
   onPaper: (event: PageTurnEvent, time: number, animateLanding?: boolean) => void;
   canPaper: () => boolean;
 };
 
-export function startHandCamera({onRedCornerTurn, onPinch, canPinch, onPaper, canPaper}: CameraControls) {
+export function startHandCamera({onSwipe, onRedCornerTurn, onPinch, canSwipe, canPinch, onPaper, canPaper}: CameraControls) {
   const video = document.createElement('video');
   video.muted = true;
   video.playsInline = true;
@@ -66,12 +69,15 @@ export function startHandCamera({onRedCornerTurn, onPinch, canPinch, onPaper, ca
   let guides: readonly MarkerPair[] | undefined;
   const poseNames = ['把要翻的纸页放平在左侧', '把同一页竖起至约 90°', '把同一页放平在右侧'];
   const active = () => !destroyed && !failed && !pageHidden && !document.hidden;
+  const viewfinder = createHandViewfinder();
+  let viewfinderDrag: (ViewfinderDragInfo & {palm: number}) | undefined;
 
   const debug = createHandCameraDebug({
     changeMode(next) {
       if (next === mode) return;
       mode = next;
       debug.setMode(next);
+      viewfinder.setMode(next);
       restartMode();
     },
     changePaperMethod(next) {
@@ -140,9 +146,13 @@ export function startHandCamera({onRedCornerTurn, onPinch, canPinch, onPaper, ca
       savePose([top, bottom]);
     },
     resetCalibration,
+    onVisibilityChange(visible) {
+      viewfinder.setDebugOpen(visible);
+    },
   });
   debug.setPaperMethod(paperMethod);
   debug.setMode(mode);
+  viewfinder.setMode(mode);
   const supported = isSecureContext && typeof navigator.mediaDevices?.getUserMedia === 'function' &&
     typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap === 'function';
 
@@ -245,6 +255,8 @@ export function startHandCamera({onRedCornerTurn, onPinch, canPinch, onPaper, ca
   function cancelPinch() {
     clearTimeout(pinchTimer);
     pinchTimer = 0;
+    viewfinderDrag = undefined;
+    worker?.postMessage({type: 'reset-pinch'});
     onPinch({kind: 'cancel'}, performance.now());
   }
 
@@ -269,6 +281,7 @@ export function startHandCamera({onRedCornerTurn, onPinch, canPinch, onPaper, ca
     if (frameCallback) video.cancelVideoFrameCallback(frameCallback);
     frameCallback = 0;
     if (pinchTimer) cancelPinch();
+    viewfinderDrag = undefined;
     worker?.terminate();
     worker = null;
     lastVideoTime = -1;
@@ -280,6 +293,7 @@ export function startHandCamera({onRedCornerTurn, onPinch, canPinch, onPaper, ca
   function stop() {
     ++captureVersion;
     stopWorker();
+    viewfinder.setActive(false);
     video.pause();
     video.srcObject = null;
     stream?.getTracks().forEach(track => track.stop());
@@ -328,6 +342,7 @@ export function startHandCamera({onRedCornerTurn, onPinch, canPinch, onPaper, ca
     };
     if (watchFrames) frameCallback = video.requestVideoFrameCallback(watchFrame);
     let lastCaptureAt = performance.now();
+    let lastHandSeenAt = performance.now();
     let firstProcessedAt: number | undefined;
     const schedule = (delay: number) => {
       clearTimeout(timer);
@@ -358,13 +373,15 @@ export function startHandCamera({onRedCornerTurn, onPinch, canPinch, onPaper, ca
       lastVideoTime = frameTime;
       const time = performance.now();
       lastCaptureAt = time;
+      const swipeEnabled = mode === 'hand' && canSwipe();
       const pinchEnabled = mode === 'paper' ? canPaper() : canPinch();
       try {
         const width = 480;
         timer = window.setTimeout(() => recover('读取摄像头画面超时'), 5000);
         const bitmap = await createImageBitmap(video, {resizeWidth: width, resizeHeight: Math.round(width * video.videoHeight / video.videoWidth)});
         if (worker !== current) {bitmap.close(); return;}
-        try {current.postMessage({type: 'frame', bitmap, time, diagnostics: debug.visible, canPinch: pinchEnabled}, [bitmap]);}
+        const wantHand = !debug.visible && viewfinder.wantsFrame;
+        try {current.postMessage({type: 'frame', bitmap, time, diagnostics: debug.visible, wantHand, canSwipe: swipeEnabled, canPinch: pinchEnabled}, [bitmap]);}
         catch (error) {bitmap.close(); throw error;}
         clearTimeout(timer);
         timer = window.setTimeout(() => recover('摄像头追踪处理超时'), 5000);
@@ -385,19 +402,52 @@ export function startHandCamera({onRedCornerTurn, onPinch, canPinch, onPaper, ca
         if (now - firstProcessedAt >= stableCaptureMs) reconnectAttempts = 0;
       }
       const elapsed = performance.now() - data.time;
-      if (data.grip && elapsed < PINCH_LOSS_MS) {
+      const gripStaleMs = Math.max(HAND_PINCH_LOSS_MS + 200, 750);
+      const watchdogMs = HAND_PINCH_LOSS_MS + 250;
+      if (data.grip && (elapsed < gripStaleMs || data.grip.kind === 'release' || data.grip.kind === 'cancel')) {
         const grip: PinchEvent = data.grip;
         clearTimeout(pinchTimer);
         pinchTimer = 0;
         const accepted = onPinch(grip, data.time);
-        if (grip.kind === 'grab' && accepted === false) {
+        if ((grip.kind === 'grab' || grip.kind === 'move') && accepted === false) {
+          viewfinderDrag = undefined;
           current.postMessage({type: 'reset-pinch'});
-        } else if (grip.kind === 'grab' || grip.kind === 'move') {
-          pinchTimer = window.setTimeout(cancelPinch, Math.max(0, PINCH_LOSS_MS - elapsed));
+        } else if (grip.kind === 'grab') {
+          viewfinderDrag = {
+            anchorX: grip.anchorX ?? grip.x,
+            anchorY: grip.anchorY ?? grip.y,
+            palm: grip.palm,
+            progress: 0,
+            readyToCommit: false,
+          };
+          pinchTimer = window.setTimeout(cancelPinch, Math.max(0, watchdogMs - elapsed));
+        } else if (grip.kind === 'move') {
+          if (viewfinderDrag) {
+            viewfinderDrag.palm = grip.palm;
+            const dx = grip.x - viewfinderDrag.anchorX;
+            const dy = grip.y - viewfinderDrag.anchorY;
+            if (viewfinderDrag.direction === undefined) {
+              viewfinderDrag.direction = pinchDragDirection(dx, dy, grip.palm);
+            }
+            if (viewfinderDrag.direction !== undefined) {
+              const progress = pinchDragProgress(dx, viewfinderDrag.direction, grip.palm);
+              viewfinderDrag.progress = progress;
+              viewfinderDrag.readyToCommit = progress >= 0.32;
+            }
+          }
+          pinchTimer = window.setTimeout(cancelPinch, Math.max(0, watchdogMs - elapsed));
+        } else {
+          viewfinderDrag = undefined;
         }
       } else if (data.type === 'frame' && !data.pinching && pinchTimer && !tracksHandPage()) {
         clearTimeout(pinchTimer);
         pinchTimer = 0;
+        viewfinderDrag = undefined;
+      } else if (data.type === 'frame' && !data.pinching) {
+        viewfinderDrag = undefined;
+      }
+      if (data.direction && elapsed < 400) {
+        onSwipe(data.direction, data.time);
       }
       if (data.paperHand && elapsed < PINCH_LOSS_MS) {
         handleHandPage(data.paperHand, data.time);
@@ -495,7 +545,14 @@ export function startHandCamera({onRedCornerTurn, onPinch, canPinch, onPaper, ca
           }
         }
       }
-      if (data.type === 'frame' && watchFrames) {
+      if (data.type === 'frame' && (data.hand || data.pinching || data.grip || data.direction)) {
+        lastHandSeenAt = performance.now();
+      }
+      const idleHand = mode === 'hand' && !debug.visible && performance.now() - lastHandSeenAt > 1500;
+      const targetInterval = idleHand ? 83 : frameInterval;
+      if (data.type === 'frame' && idleHand) {
+        schedule(Math.max(4, targetInterval - elapsed));
+      } else if (data.type === 'frame' && watchFrames) {
         if (presentedFrame !== lastVideoTime) {
           schedule(0);
         } else {
@@ -503,25 +560,49 @@ export function startHandCamera({onRedCornerTurn, onPinch, canPinch, onPaper, ca
           schedule(120);
         }
       } else {
-        schedule(data.type === 'frame' ? Math.max(4, frameInterval - elapsed) : 0);
+        schedule(data.type === 'frame' ? Math.max(4, targetInterval - elapsed) : 0);
+      }
+      if (data.type === 'frame' && mode === 'hand') {
+        viewfinder.setActive(true);
       }
       if (data.bitmap) {
         try {
-          const gesture = data.grip?.kind === 'release' ? '已松开捏合' : data.grip?.kind === 'cancel' ? '捏合跟踪丢失' : undefined;
-          const handPageStatus = performance.now() < paperUnconfirmedUntil ? '未确认纸页移动 · 已退回' :
-            paperStatus.startsWith('翻页进度') ? `${paperStatus} · ${data.paperConfirmed ? '已看到纸页移动' : '等待纸页动作'}` :
-            !data.bookRegion ? '正在找书 · 请让平放的书页完整入镜' :
-            !data.paperReady ? '等待纸页放平 · 正在准备下一次翻页' :
-            data.hand ? '已定位书页 · 请从框内开始翻页' : '已定位书页 · 等待手入镜';
-          debug.draw({bitmap: data.bitmap, hand: data.hand, pinching: data.pinching, gesture,
-            markers: data.markers, redCorners: data.red, guides,
-            outlines: mode === 'paper' && paperMethod === 'surface' && data.edgeGeneration === edgeGeneration ? data.surface?.outlines : undefined,
-            paperPoints: mode === 'paper' && paperMethod === 'surface' && data.edgeGeneration === edgeGeneration ? data.surface?.points : undefined,
-            bookRegion: data.bookRegion, otherHands: data.otherHands,
-            paperStatus: tracksHandPage() ? handPageStatus : mode === 'paper' ? paperStatus : undefined});
+          if (debug.visible) {
+            const gesture = data.direction === 1 ? '向左挥手' : data.direction === -1 ? '向右挥手' :
+              data.grip?.kind === 'release' ? '已松开捏合' : data.grip?.kind === 'cancel' ? '捏合跟踪丢失' : undefined;
+            const handPageStatus = performance.now() < paperUnconfirmedUntil ? '未确认纸页移动 · 已退回' :
+              paperStatus.startsWith('翻页进度') ? `${paperStatus} · ${data.paperConfirmed ? '已看到纸页移动' : '等待纸页动作'}` :
+              !data.bookRegion ? '正在找书 · 请让平放的书页完整入镜' :
+              !data.paperReady ? '等待纸页放平 · 正在准备下一次翻页' :
+              data.hand ? '已定位书页 · 请从框内开始翻页' : '已定位书页 · 等待手入镜';
+            debug.draw({bitmap: data.bitmap, hand: data.hand, pinching: data.pinching, gesture,
+              markers: data.markers, redCorners: data.red, guides,
+              outlines: mode === 'paper' && paperMethod === 'surface' && data.edgeGeneration === edgeGeneration ? data.surface?.outlines : undefined,
+              paperPoints: mode === 'paper' && paperMethod === 'surface' && data.edgeGeneration === edgeGeneration ? data.surface?.points : undefined,
+              bookRegion: data.bookRegion, otherHands: data.otherHands,
+              paperStatus: tracksHandPage() ? handPageStatus : mode === 'paper' ? paperStatus : undefined});
+          } else if (mode === 'hand') {
+            viewfinder.update({
+              video,
+              hand: data.hand,
+              pinching: data.pinching,
+              drag: viewfinderDrag,
+              swipeDirection: data.direction,
+              time: data.time,
+            });
+          }
         } finally {
           data.bitmap.close();
         }
+      } else if (data.type === 'frame' && mode === 'hand' && !debug.visible) {
+        viewfinder.update({
+          video,
+          hand: data.hand,
+          pinching: data.pinching,
+          drag: viewfinderDrag,
+          swipeDirection: data.direction,
+          time: data.time,
+        });
       }
     };
     current.postMessage({
@@ -613,5 +694,6 @@ export function startHandCamera({onRedCornerTurn, onPinch, canPinch, onPaper, ca
     window.removeEventListener('pageshow', show);
     pause();
     debug.destroy();
+    viewfinder.destroy();
   };
 }

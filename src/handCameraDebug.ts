@@ -46,6 +46,7 @@ export function createHandCameraDebug(controls: {
   changeRedSettings: (settings: RedCornerSettings) => void;
   editRedCorners: (editing: boolean) => void;
   saveRedCorners: (points: Point[]) => boolean;
+  onVisibilityChange?: (visible: boolean) => void;
 }) {
   const panel = document.createElement('aside');
   panel.className = 'hand-camera-debug';
@@ -291,6 +292,7 @@ export function createHandCameraDebug(controls: {
       hasFrame = false;
       context?.clearRect(0, 0, canvas.width, canvas.height);
       panel.remove();
+      controls.onVisibilityChange?.(false);
     }
   }
   function show() {
@@ -298,6 +300,7 @@ export function createHandCameraDebug(controls: {
     panel.hidden = false;
     caption.textContent = status;
     document.body.append(panel);
+    controls.onVisibilityChange?.(true);
   }
   window.addEventListener('keydown', onKey);
   syncRedEditor();

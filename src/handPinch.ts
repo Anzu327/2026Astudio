@@ -7,15 +7,17 @@ export type PinchEvent =
   | {kind: 'cancel'};
 
 export const PINCH_LOSS_MS = 300;
+export const HAND_PINCH_LOSS_MS = 550;
 const CLOSE_RATIO = .28;
-const OPEN_RATIO = .42;
-const MOTION_OPEN_BOOST = .08;
-const MOTION_SPEED_THRESHOLD = .35;
+const OPEN_RATIO = .37;
+const REARM_OPEN_RATIO = .37;
+const MOTION_OPEN_BOOST = .05;
+const MOTION_SPEED_THRESHOLD = .45;
 const MIN_HORIZONTAL_TRAVEL = .03;
 const FULL_DRAG_TRAVEL = .32;
 const Z_NOISE_FLOOR_RATIO = .18;
 
-function createOneEuro(minCutoff = 3.2, beta = 35, dCutoff = 1.2) {
+function createOneEuro(minCutoff = 1.8, beta = 14, dCutoff = 1.0) {
   let xHat: number | undefined;
   let dxHat = 0;
   const alpha = (cutoff: number, dtSec: number) => {
@@ -178,6 +180,8 @@ export function createPinchHandSelector() {
 export function createHandPinch(paper = false) {
   const closeRatio = paper ? .44 : CLOSE_RATIO;
   const openRatio = paper ? .62 : OPEN_RATIO;
+  const rearmRatio = paper ? .62 : REARM_OPEN_RATIO;
+  const lossMs = paper ? PINCH_LOSS_MS : HAND_PINCH_LOSS_MS;
   const minimumPalm = paper ? .018 : .027;
   const requiredCloseFrames = 2;
   let held = false, armed = true;
@@ -210,7 +214,7 @@ export function createHandPinch(paper = false) {
     sample(points: Point[] | undefined, time: number, aspect: number, canGrab: boolean): PinchEvent | undefined {
       const pose = measurePinch(points, aspect, minimumPalm);
 
-      if (held && time - lastSeen >= PINCH_LOSS_MS) {
+      if (held && time - lastSeen >= lossMs) {
         held = false;
         armed = false;
         openFrames = 0;
@@ -224,20 +228,21 @@ export function createHandPinch(paper = false) {
       if (!pose) {
         closeFrames = openFrames = 0;
         pendingAnchor = undefined;
-        if (time - lastSeen >= PINCH_LOSS_MS) {
+        if (time - lastSeen >= lossMs) {
           armed = true;
           smoothGap = undefined;
         }
         return;
       }
 
-      // Reject a jump to a different hand or a discontinuous track.
-      if (held && previousPose && Math.hypot(pose.x - previousPose.x, (pose.y - previousPose.y) / aspect) > .28) {
+      // Reject an instant jump to a different hand while allowing fast movement across dropped frames.
+      const dt = Number.isFinite(lastSeen) ? Math.max(1, time - lastSeen) : 33;
+      const maxJump = Math.min(.62, .28 + Math.max(0, dt - 50) * .0016);
+      if (held && previousPose && Math.hypot(pose.x - previousPose.x, (pose.y - previousPose.y) / aspect) > maxJump) {
         openFrames = 0;
         return;
       }
-      const dt = Number.isFinite(lastSeen) ? Math.max(1, time - lastSeen) : 33;
-      if (time - lastSeen >= PINCH_LOSS_MS) {
+      if (time - lastSeen >= lossMs) {
         closeFrames = openFrames = 0;
         smoothGap = undefined;
         pendingAnchor = undefined;
@@ -275,7 +280,7 @@ export function createHandPinch(paper = false) {
         return {kind: 'move', x, y, palm: smoothPalm};
       }
 
-      if (smoothGap >= openRatio) {
+      if (smoothGap >= rearmRatio) {
         if (++openFrames >= 2) armed = true;
       } else {
         openFrames = 0;

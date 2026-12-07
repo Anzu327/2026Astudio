@@ -1,6 +1,7 @@
 import './visionWorkerRuntime';
 import {FilesetResolver, HandLandmarker} from '@mediapipe/tasks-vision';
 import {createHandPinch, createPinchHandSelector} from './handPinch';
+import {createHandSwipe} from './handSwipe';
 import {createHandPageTracker} from './handPage';
 import {bookPaperFrame, createBookRegionTracker, type BookRegion} from './bookRegion';
 import {createPaperTurnEvidence} from './paperTurnEvidence';
@@ -17,6 +18,10 @@ const scope = self as unknown as {
   onmessage: (event: MessageEvent) => void;
   postMessage: (message: unknown, transfer?: Transferable[]) => void;
 };
+const swipe = createHandSwipe();
+let swipeSuppressUntil = -Infinity;
+let pinchAnchorX: number | undefined;
+let pinchLastX: number | undefined;
 let pinch: ReturnType<typeof createHandPinch>;
 const pinchHandSelector = createPinchHandSelector();
 const handPage = createHandPageTracker();
@@ -102,6 +107,8 @@ scope.onmessage = async ({data}) => {
     if (data.type === 'reset-pinch') {
       pinch?.reset();
       pinchHandSelector.reset();
+      pinchAnchorX = pinchLastX = undefined;
+      swipe.reset();
       return;
     }
     if (data.type === 'red-corner-calibration') {
@@ -160,17 +167,12 @@ scope.onmessage = async ({data}) => {
         minTrackingConfidence: handTrack ? .45 : .35,
       };
       const modelAssetPath = asset('models/hand_landmarker.task');
-      try {
-        detector = await HandLandmarker.createFromOptions(files, {
-          ...commonOptions,
-          baseOptions: {modelAssetPath, delegate: 'GPU'},
-        });
-      } catch {
-        detector = await HandLandmarker.createFromOptions(files, {
-          ...commonOptions,
-          baseOptions: {modelAssetPath, delegate: 'CPU'},
-        });
-      }
+      // Run MediaPipe on CPU (XNNPACK SIMD WASM) in the dedicated worker thread
+      // so hand tracking never contends with Three.js WebGL page rendering on the GPU.
+      detector = await HandLandmarker.createFromOptions(files, {
+        ...commonOptions,
+        baseOptions: {modelAssetPath, delegate: 'CPU'},
+      });
       scope.postMessage({type: 'ready'});
       return;
     }
@@ -251,6 +253,25 @@ scope.onmessage = async ({data}) => {
       if (bookFrame && !wasFollowing) paperEvidence.observeRest(bookFrame, bookRegion, hand ?? [], otherHands);
       const enabled = data.canPinch && (!handTrack || paperEvidence.ready);
       const grip = pinch.sample(hand, data.time, aspect, enabled);
+      if (grip?.kind === 'grab') {
+        pinchAnchorX = grip.anchorX ?? grip.x;
+        pinchLastX = grip.x;
+      } else if (grip?.kind === 'move') {
+        pinchLastX = grip.x;
+      } else if (grip?.kind === 'release' || grip?.kind === 'cancel') {
+        swipeSuppressUntil = data.time + 450;
+        const endX = grip.kind === 'release' && grip.x !== undefined ? grip.x : pinchLastX;
+        if (pinchAnchorX !== undefined && endX !== undefined && Math.abs(endX - pinchAnchorX) >= .04) {
+          swipe.suppressReturn(endX < pinchAnchorX ? 1 : -1, data.time);
+        }
+        pinchAnchorX = pinchLastX = undefined;
+      }
+      const swipeEnabled = !handTrack && Boolean(data.canSwipe) && !pinch.pinching && !grip && data.time >= swipeSuppressUntil;
+      const direction = !handTrack ? swipe.sample(hand, data.time, aspect, swipeEnabled) : undefined;
+      if (direction) {
+        pinch.reset();
+        pinchAnchorX = pinchLastX = undefined;
+      }
       const handTurn = handTrack ? handPage.sample(grip, selection?.hand?.center, data.time, enabled, bookRegion) : undefined;
       if (bookFrame && (wasFollowing || handPage.active)) paperEvidence.observeTurn(bookFrame, hand ?? [], otherHands);
       const paperConfirmed = paperEvidence.confirmed;
@@ -264,6 +285,7 @@ scope.onmessage = async ({data}) => {
       }
       const frame = {
         type: 'frame',
+        direction,
         grip: handTrack ? undefined : grip,
         pinching: pinch.pinching,
         paperHand,
@@ -274,6 +296,8 @@ scope.onmessage = async ({data}) => {
       if (data.diagnostics) {
         scope.postMessage({...frame, bitmap, hand, otherHands, bookRegion, paperReady: paperEvidence.ready}, [bitmap]);
         transferred = true;
+      } else if (data.wantHand) {
+        scope.postMessage({...frame, hand});
       } else {
         scope.postMessage(frame);
       }

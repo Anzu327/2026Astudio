@@ -541,6 +541,48 @@ const PLATE_MARK_PAGES = new Set([1, 2, 11, 18, 29, 30, 33, 34]);
 const REGISTRATION_PAGES = new Set([5, 6, 7, 8, 12, 17, 23, 24, 35, 36]);
 const HEAVY_TOOTH_PAGES = new Set([5, 6, 7, 8, 11, 12, 23, 24, 35, 36]);
 
+const craftOverlayCache = new Map<string, HTMLCanvasElement>();
+
+function getCraftOverlayPlate(page: Page, darkStock: boolean, variant: number, richKind: TextStockKind | undefined): HTMLCanvasElement {
+  const key = `${page.id}:${page.bg}:${darkStock ? 1 : 0}:${richKind ?? ''}`;
+  const existing = craftOverlayCache.get(key);
+  if (existing) return existing;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const c = canvas.getContext('2d')!;
+
+  // Fold source-over layers into one cached composite so animated repaints do a single blit.
+  if (richKind && !darkStock) {
+    c.globalAlpha = 0.96;
+    c.drawImage(getRichTextStockPlate(richKind, variant), 0, 0);
+  } else if (darkStock) {
+    c.globalAlpha = 0.92;
+    c.drawImage(getCottonPlate(variant, true), 0, 0);
+  }
+
+  c.globalAlpha = richKind === 'coarse-industrial' ? 0.68 : HEAVY_TOOTH_PAGES.has(page.id) ? 0.60 : 0.36;
+  c.drawImage(getInkToothPlate(page.bg, variant), 0, 0);
+
+  if (page.id === 7 || page.id === 8) {
+    c.globalAlpha = 0.22;
+    c.drawImage(getHalftonePlate(), 0, 0);
+  }
+  c.globalAlpha = 1;
+
+  if (PLATE_MARK_PAGES.has(page.id)) {
+    drawBlindPlateMark(c, darkStock);
+  }
+  if (REGISTRATION_PAGES.has(page.id)) {
+    drawPressRegistrationMarks(c, page);
+  }
+  drawGutterBinding(c, page, darkStock);
+
+  craftOverlayCache.set(key, canvas);
+  return canvas;
+}
+
 /**
  * Applies physical printmaking craft to every painted interior leaf:
  * cotton/laid stock fibers, ink-starvation paper tooth, spine binding crease,
@@ -564,46 +606,18 @@ export function applyPrintCraft(c: CanvasRenderingContext2D, page: Page) {
     return;
   }
 
-  // 1. Uncoated cotton/laid paper fibers & pulp flecks
-  //    Text-only pages use richer chapter-differentiated physical art-book stock plates.
   const richKind = textStockKind(page.id);
-  if (richKind && !darkStock) {
-    const rich = getRichTextStockPlate(richKind, variant);
-    c.globalCompositeOperation = 'source-over';
-    c.globalAlpha = 0.96;
-    c.drawImage(rich, 0, 0);
-  } else {
-    const cotton = getCottonPlate(variant, darkStock);
-    c.globalCompositeOperation = darkStock ? 'source-over' : 'multiply';
-    c.globalAlpha = darkStock ? 0.92 : 0.88;
+  // Light non-rich pages keep their multiply cotton fiber pass before the source-over craft overlay.
+  if (!richKind && !darkStock) {
+    const cotton = getCottonPlate(variant, false);
+    c.globalCompositeOperation = 'multiply';
+    c.globalAlpha = 0.88;
     c.drawImage(cotton, 0, 0);
   }
 
-  // 2. Ink-starvation paper tooth: breaks up flat digital vector fills & display type
-  const tooth = getInkToothPlate(page.bg, variant);
   c.globalCompositeOperation = 'source-over';
-  c.globalAlpha = richKind === 'coarse-industrial' ? 0.68 : HEAVY_TOOTH_PAGES.has(page.id) ? 0.60 : 0.36;
-  c.drawImage(tooth, 0, 0);
-
-  // 3. Extra subtle screenprint halftone tooth on P07–08 (Chapter 1 response)
-  //    so it matches the tactile print density of later response spreads.
-  if (page.id === 7 || page.id === 8) {
-    c.globalAlpha = 0.22;
-    c.drawImage(getHalftonePlate(), 0, 0);
-  }
-
-  // 4. Blind letterpress plate-mark impression on quiet/monumental spreads
-  if (PLATE_MARK_PAGES.has(page.id)) {
-    drawBlindPlateMark(c, darkStock);
-  }
-
-  // 5. Independent pressroom registration crosshairs & ink-density pips
-  if (REGISTRATION_PAGES.has(page.id)) {
-    drawPressRegistrationMarks(c, page);
-  }
-
-  // 6. Spine gutter binding shadow & fold hinge
-  drawGutterBinding(c, page, darkStock);
+  c.globalAlpha = 1;
+  c.drawImage(getCraftOverlayPlate(page, darkStock, variant, richKind), 0, 0);
 
   c.restore();
 }
