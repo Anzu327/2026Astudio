@@ -6,8 +6,8 @@ import cv2 as cv
 import numpy as np
 
 from scripts.camera_page_tracker import (
-    TRACKBARS, CornerAnchors, State, TurnTracker, detect_red_marks,
-    load_calibration, order_corners, save_calibration,
+    TRACKBARS, BookHomography, CornerAnchors, FlyingDotTracker, State,
+    TurnTracker, detect_red_marks, load_calibration, order_corners, save_calibration,
 )
 
 
@@ -141,6 +141,76 @@ class RedCornerTurnTests(unittest.TestCase):
         self.assertFalse(self.tracker.armed)
         self.assertEqual(self.commands, ['next'])
 
+    def test_middle_edge_grab_triggers_from_flying_dot_even_when_all_four_corners_stay_lit(self):
+        flying = FlyingDotTracker()
+        # Oblique trapezoid (side-overhead camera)
+        trapezoid = ((120, 90), (80, 320), (420, 105), (470, 330))
+        homography = BookHomography(trapezoid)
+        self.assertTrue(homography.valid)
+        # Flying red dot arcs above the top edge (v = -0.25) from right to left across spine
+        for t, (u, v) in ((0.10, (0.88, -0.05)), (0.14, (0.62, -0.25)), (0.18, (0.34, -0.10))):
+            xy = homography.unproject(u, v)
+            self.assertTrue(homography.in_flight_roi(u, v))
+            signal = flying.update([((u, v), xy)], t)
+            cmd = self.tracker.update(FLAT, t, flight=signal)
+            if cmd:
+                flying.consume_direction(cmd)
+                self.commands.append(cmd)
+        self.assertEqual(self.commands, ['next'])
+        self.assertEqual(self.tracker.last_trigger, 'FLIGHT')
+
+    def test_rapid_consecutive_flight_turns_without_flat_settle(self):
+        flying = FlyingDotTracker()
+        # Same page's second dot 180ms later must NOT double-trigger; next page 450ms later DOES trigger.
+        seq = [
+            (0.10, (0.85, 0.05)), (0.14, (0.35, -0.15)),
+            (0.28, (0.86, 0.90)), (0.32, (0.32, 0.88)),  # 2nd dot of same page -> suppressed
+            (0.55, (0.86, 0.05)), (0.60, (0.32, -0.18)),  # next page -> triggers
+        ]
+        for t, uv in seq:
+            signal = flying.update([(uv, (uv[0] * 400, uv[1] * 300))], t)
+            cmd = self.tracker.update(RIGHT_ONE, t, flight=signal)
+            if cmd:
+                flying.consume_all()
+                self.commands.append(cmd)
+        self.assertEqual(self.commands, ['next', 'next'])
+
+    def test_landing_occlusion_and_hand_retraction_never_reverse(self):
+        # Middle-edge grab where right stayed 2 and landing covered left, while motion swept right->left ('next'):
+        # vetoed so it must NOT enter TURNING_PREV or emit 'prev'.
+        cmd = self.tracker.update(LEFT_ONE, 0.20, motion_dir='next', motion_energy=0.08)
+        self.assertIsNone(cmd)
+        self.assertIs(self.tracker.state, State.IDLE)
+        # Hand retracting left->right after a real turn must never emit 'prev' from motion alone.
+        self.turn_next(start=0.30)
+        self.frames(FLAT, 0.55, 0.58)
+        retract = self.tracker.update(RIGHT_ONE, 0.95, motion_dir='prev', motion_energy=0.08)
+        self.assertIsNone(retract)
+        self.assertEqual(self.commands, ['next'])
+
+    def test_waving_hand_over_one_side_without_crossing_never_turns(self):
+        strict = TurnTracker(allow_single_side_fallback=False)
+        emitted = []
+        # Covering right two circles for 300ms and lifting without crossing to left must NOT turn
+        for occ, t in (
+            (FLAT, 0.00), (FLAT, 0.03),
+            (RIGHT_GONE, 0.10), (RIGHT_GONE, 0.14), (RIGHT_GONE, 0.42),
+            (FLAT, 0.46), (FLAT, 0.50),
+        ):
+            cmd = strict.update(occ, t)
+            if cmd:
+                emitted.append(cmd)
+        self.assertEqual(emitted, [])
+        # A real page turn that crosses from right to left still works even without a flying dot
+        for occ, t in (
+            (RIGHT_GONE, 0.60), (RIGHT_GONE, 0.64),
+            (LEFT_ONE, 0.76), (LEFT_ONE, 0.80),
+        ):
+            cmd = strict.update(occ, t)
+            if cmd:
+                emitted.append(cmd)
+        self.assertEqual(emitted, ['next'])
+
 
 class RedCornerVisionTests(unittest.TestCase):
     anchors = ((55, 60), (57, 180), (260, 65), (252, 185))
@@ -205,6 +275,26 @@ class RedCornerVisionTests(unittest.TestCase):
             self.assertIsNone(load_calibration(path, (680, 560)))
             path.write_text('{')
             self.assertIsNone(load_calibration(path, (340, 280)))
+
+    def test_auto_recenter_follows_nudged_book_while_idle(self):
+        mask = np.zeros((320, 420), dtype=np.uint8)
+        for x, y in self.anchors:
+            cv.circle(mask, (x, y), 6, 255, -1)
+        corners = CornerAnchors.calibrate(mask, self.anchors, 30)
+        self.assertIsNotNone(corners)
+        # Shift book 60px right (beyond the 30px anchor radius)
+        shifted = tuple((x + 60, y) for x, y in self.anchors)
+        mask.fill(0)
+        for x, y in shifted:
+            cv.circle(mask, (x, y), 6, 255, -1)
+        corners.observe(mask, 30)
+        self.assertEqual(corners.occupied, (False, False, False, False))
+        self.assertFalse(corners.try_recenter(list(shifted), mask, 30, 1.0))
+        self.assertFalse(corners.try_recenter(list(shifted), mask, 30, 1.9))
+        self.assertTrue(corners.try_recenter(list(shifted), mask, 30, 2.6))
+        for actual, expected in zip(corners.current, shifted):
+            self.assertAlmostEqual(actual[0], expected[0], delta=1.5)
+            self.assertAlmostEqual(actual[1], expected[1], delta=1.5)
 
 
 if __name__ == '__main__':

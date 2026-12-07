@@ -1,0 +1,149 @@
+.fossil-proof {
+  position: fixed;
+  inset: 0 auto auto -10000px;
+  width: 1800px;
+  aspect-ratio: 1800 / 1240;
+  container-type: inline-size;
+  line-height: 1;
+  color: var(--ink);
+  white-space: nowrap;
+  pointer-events: none;
+  --cyan: #2ae6f5;
+  --lilac: #d6cfff;
+  --flame: #ff5a1f;
+  --amber: #ffba38;
+  --deep: #061830;
+}
+
+.fossil-proof p,
+.fossil-proof .folio {
+  position: absolute;
+  margin: 0;
+}
+
+/* Monumental vertical Mincho skyscraper on far-left P31: 哀愁 */
+.fossil-proof .grief {
+  display: flex;
+  flex-direction: row;
+  left: -3.6%;
+  top: -1.5%;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font: 26.8cqw/.84 "Zen Old", serif;
+  color: var(--ink);
+}
+.fossil-proof .grief span + span { margin-inline-start: -.19em; }
+
+/* Gusare warning-sticker tilted reverse-print tape: 分かち合える */
+.fossil-proof .opening {
+  left: 14.8%;
+  top: 30.8%;
+  font: 700 3.25cqw/1 Kaisei, serif;
+  letter-spacing: .06em;
+  color: var(--deep);
+  --angle: -4.5deg;
+}
+
+/* Explosive ultra-condensed cyan Mincho crashing into 哀愁: 濃度 */
+.fossil-proof .concentration {
+  left: 12.6%;
+  top: 49.5%;
+  font: 13.4cqw/.92 Shippori, serif;
+  letter-spacing: -.14em;
+  --angle: -8.5deg;
+  --width: .76;
+  color: var(--cyan);
+}
+
+/* Tumbling playful serif kana arcing above the ammonite spiral: こんなに */
+.fossil-proof .curl {
+  inset: 0;
+  font: 4.9cqw/1 Kaisei, serif;
+  color: var(--lilac);
+}
+.fossil-proof .curl span { position: absolute; }
+.fossil-proof .curl span:nth-child(1) { left: 20.6%; top: 71.2%; font-size: 1.18em; color: var(--ink); --angle: 18deg; }
+.fossil-proof .curl span:nth-child(2) { left: 25.4%; top: 74.6%; font-size: .92em; color: var(--lilac); --angle: 6deg; }
+.fossil-proof .curl span:nth-child(3) { left: 29.8%; top: 75.2%; font-size: 1.14em; color: var(--amber); --angle: -8deg; }
+.fossil-proof .curl span:nth-child(4) { left: 34.8%; top: 72.0%; font-size: .98em; color: var(--ink); --angle: -21deg; }
+
+/* Cross-gutter crashing Roman + Black-Italic serif monument: SOMEDAY */
+.fossil-proof .someday {
+  left: 22.8%;
+  top: 5.8%;
+  display: flex;
+  align-items: baseline;
+  font: 16.0cqw/.84 Bodoni, serif;
+  color: var(--ink);
+}
+.fossil-proof .someday span + span { margin-left: -.10em; }
+.fossil-proof .someday span:nth-child(1) { font-size: 1.06em; color: var(--ink); --angle: -3.5deg; }
+.fossil-proof .someday span:nth-child(2) { font: italic 900 1.24em/.84 Playfair, serif; color: var(--flame); --angle: 2.5deg; }
+.fossil-proof .someday span:nth-child(3) { font-size: .88em; color: var(--lilac); --width: .80; --angle: -1deg; }
+.fossil-proof .someday span:nth-child(4) { font: italic 900 1.16em/.84 Playfair, serif; color: var(--ink); --angle: -2.5deg; }
+.fossil-proof .someday span:nth-child(5) { font-size: 1.26em; color: var(--cyan); --width: .82; --angle: 1.8deg; }
+.fossil-proof .someday span:nth-child(6) { font: italic 900 1.20em/.84 Playfair, serif; color: var(--flame); --angle: -3deg; }
+.fossil-proof .someday span:nth-child(7) { font-size: 1.04em; color: var(--ink); --angle: 3.5deg; }
+
+/* Shattered right-bleeding serif climax: AGAIN */
+.fossil-proof .again {
+  top: 43.8%;
+  left: 42.0%;
+  display: flex;
+  align-items: baseline;
+  font: italic 900 21.4cqw/.82 Playfair, serif;
+  color: var(--flame);
+}
+.fossil-proof .again span + span { margin-left: -.13em; }
+.fossil-proof .again span:nth-child(1) { font-family: Bodoni, serif; font-style: normal; font-weight: 400; font-size: .96em; color: var(--ink); --angle: -4deg; }
+.fossil-proof .again span:nth-child(2) { font-size: 1.14em; color: var(--flame); --angle: 3deg; }
+.fossil-proof .again span:nth-child(3) { font-family: Bodoni, serif; font-style: normal; font-size: .92em; color: var(--cyan); --width: .80; --angle: -2deg; }
+.fossil-proof .again span:nth-child(4) { font-size: 1.16em; color: var(--ink); --angle: -3.5deg; }
+.fossil-proof .again span:nth-child(5) { font-family: Bodoni, serif; font-style: normal; font-size: 1.08em; color: var(--lilac); --width: .82; --angle: 2deg; margin-left: -.06em; }
+
+/* Cross-gutter ZUTOMAYO lyrical whisper along the horizon bar */
+.fossil-proof .whisper {
+  left: 18.8%;
+  top: 42.1%;
+  font: italic 1.04cqw/1 Cormorant, Shippori, serif;
+  letter-spacing: .19em;
+  opacity: .92;
+  color: var(--ink);
+}
+
+/* Complete, sharp Japanese passage at bottom-left + sliced cyan/orange ghost echo */
+.fossil-proof .echo {
+  left: 4.4%;
+  top: 86.2%;
+  font: 2.08cqw/1.35 Shippori, serif;
+  letter-spacing: .04em;
+  color: var(--ink);
+  opacity: .98;
+}
+.fossil-proof .echo-offset {
+  left: 3.6%;
+  top: 87.3%;
+  color: var(--cyan);
+  opacity: .42;
+}
+
+/* Complete, sharp English farewell at bottom-right */
+.fossil-proof .farewell {
+  left: 60.2%;
+  top: 81.2%;
+  font: italic 2.26cqw/1.54 Cormorant, serif;
+  color: var(--ink);
+}
+.fossil-proof .farewell span { display: table; }
+.fossil-proof .farewell span + span { margin-left: 6.4cqw; }
+
+/* Crisp serif folios */
+.fossil-proof .folio {
+  bottom: 2.6%;
+  font: italic 1.15cqw/1 Bodoni, serif;
+  letter-spacing: .08em;
+  color: var(--lilac);
+  opacity: .88;
+}
+.fossil-proof .folio.left { left: 2.6%; }
+.fossil-proof .folio.right { right: 2.6%; }

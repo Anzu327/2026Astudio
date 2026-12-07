@@ -4,6 +4,8 @@ dist/
 qa/
 *.log
 .venv-camera/
+.venv-camera-mac/
+.venv-camera-win/
 .red_corner_calibration.json
 /CARAPACE.html
 /output/

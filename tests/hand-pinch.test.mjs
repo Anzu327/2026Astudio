@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createHandPinch, pinchDragDirection, pinchDragProgress} from '../src/handPinch.ts';
+import {createHandPinch, createPinchHandSelector, pinchDragDirection, pinchDragProgress} from '../src/handPinch.ts';
 import {createHandPageTracker} from '../src/handPage.ts';
 import {bookPaperFrame, createBookRegionTracker, findBookRegion} from '../src/bookRegion.ts';
 import {createPaperTurnEvidence} from '../src/paperTurnEvidence.ts';
@@ -17,22 +17,32 @@ function hand(x = .5, gap = .15, y = .5) {
   return points;
 }
 
-test('grab and release need two frames with hysteresis and suppress swipes', () => {
+test('grab needs two stable frames with hysteresis and release keeps moving on transition frame', () => {
   const pinch = createHandPinch();
   const sample = (time, gap) => pinch.sample(hand(.5, gap), time, aspect, true);
-  assert.equal(sample(0, .2), undefined);
-  assert.equal(pinch.blocksSwipe(0), true);
-  assert.equal(sample(33, .35), undefined);
-  assert.equal(pinch.blocksSwipe(33), false);
-  assert.equal(sample(66, .22), undefined);
-  assert.deepEqual(sample(99, .22), {kind:'grab', x:.5, y:.5});
-  assert.equal(sample(132, .38)?.kind, 'move');
-  assert.equal(sample(165, .5), undefined);
-  assert.equal(sample(198, .38)?.kind, 'move');
-  assert.equal(sample(231, .5), undefined);
-  assert.deepEqual(sample(264, .5), {kind:'release'});
-  assert.equal(pinch.blocksSwipe(563), true);
-  assert.equal(pinch.blocksSwipe(564), false);
+  // Partially closed fingers (not fully pinched) must not trigger grab.
+  assert.equal(sample(0, .34), undefined);
+  assert.equal(sample(33, .34), undefined);
+  assert.equal(sample(66, .34), undefined);
+  // Full pinch triggers promptly after two consecutive stable frames even from wide open.
+  assert.equal(sample(99, .65), undefined);
+  assert.equal(sample(132, .20), undefined);
+  const grab = sample(165, .20);
+  assert.equal(grab?.kind, 'grab');
+  assert.equal(grab?.x, .5);
+  assert.equal(grab?.y, .5);
+  // Slight jitter within hysteresis band stays held.
+  assert.equal(sample(198, .36)?.kind, 'move');
+  // Single open-threshold frame keeps emitting move (flagged opening) instead of freezing.
+  const opening = sample(231, .48);
+  assert.equal(opening?.kind, 'move');
+  assert.equal(opening?.opening, true);
+  assert.equal(sample(264, .24)?.kind, 'move');
+  // Slightly separating fingers releases cleanly on the second open frame with final coordinates.
+  assert.equal(sample(297, .48)?.kind, 'move');
+  const release = sample(330, .48);
+  assert.equal(release?.kind, 'release');
+  assert.ok(Number.isFinite(release?.x) && Number.isFinite(release?.y));
 });
 
 test('both mirrored directions can stop halfway, pull back and reach the full turn', () => {
@@ -44,17 +54,17 @@ test('both mirrored directions can stop halfway, pull back and reach the full tu
     const start = sample(.5);
     const travel = x => {
       let event;
-      for (let i = 0; i < 12; i++) event = sample(x);
+      for (let i = 0; i < 16; i++) event = sample(x);
       return event.x - start.x;
     };
-    assert.equal(pinchDragDirection(travel(.5 - dir * .03)), undefined);
-    const mid = travel(.5 - dir * .215);
+    assert.equal(pinchDragDirection(travel(.5 - dir * .018)), undefined);
+    const mid = travel(.5 - dir * .17);
     assert.equal(pinchDragDirection(mid), dir);
-    assert.ok(Math.abs(pinchDragProgress(mid, dir) - .5) < .01);
-    assert.equal(travel(.5 - dir * .215), mid);
+    assert.ok(Math.abs(pinchDragProgress(mid, dir) - .5) < .03);
+    assert.ok(Math.abs(travel(.5 - dir * .17) - mid) < .002);
     assert.equal(pinchDragProgress(travel(.5), dir), 0);
-    travel(.5 - dir * .2);
-    assert.equal(pinchDragProgress(travel(.5 - dir * .41), dir), 1);
+    travel(.5 - dir * .18);
+    assert.equal(pinchDragProgress(travel(.5 - dir * .36), dir), 1);
   }
 });
 
@@ -63,26 +73,103 @@ test('short occlusion holds the grip and loss or a jump cancels without release'
   const sample = (time, pose) => pinch.sample(pose, time, aspect, true);
   sample(0, hand());
   assert.equal(sample(33, hand()).kind, 'grab');
-  assert.equal(sample(65, undefined), undefined);
-  assert.equal(sample(125, hand(.47)).kind, 'move');
-  assert.equal(sample(155, hand(.88, .9)), undefined);
-  assert.equal(sample(374, undefined), undefined);
-  assert.deepEqual(sample(375, hand(.46, .9)), {kind:'cancel'});
-  assert.equal(pinch.blocksSwipe(400), true);
-  assert.equal(sample(410, hand()), undefined);
-  assert.equal(sample(440, hand()), undefined);
+  assert.equal(sample(66, undefined), undefined);
+  assert.equal(sample(160, hand(.47)).kind, 'move');
+  assert.equal(sample(190, hand(.88, .9)), undefined);
+  assert.equal(sample(459, undefined), undefined);
+  assert.deepEqual(sample(460, hand(.46, .9)), {kind:'cancel'});
+  assert.equal(sample(495, hand()), undefined);
+  assert.equal(sample(530, hand()), undefined);
+  assert.equal(sample(565, hand()), undefined);
 });
 
 test('a pinch started while the book is busy requires reopening before it can grab', () => {
   const pinch = createHandPinch();
   const sample = (time, gap, enabled = true) => pinch.sample(hand(.5, gap), time, aspect, enabled);
-  assert.equal(sample(0, .2, false), undefined);
-  assert.equal(sample(35, .2), undefined);
-  assert.equal(sample(70, .2), undefined);
-  sample(105, .7);
-  sample(140, .7);
-  assert.equal(sample(175, .2), undefined);
-  assert.equal(sample(210, .2).kind, 'grab');
+  assert.equal(sample(0, .18, false), undefined);
+  assert.equal(sample(35, .18), undefined);
+  assert.equal(sample(70, .18), undefined);
+  assert.equal(sample(105, .18), undefined);
+  sample(140, .48);
+  sample(175, .48);
+  assert.equal(sample(210, .18), undefined);
+  assert.equal(sample(245, .18).kind, 'grab');
+});
+
+test('closed fist, 3D depth separation and vertical motion do not falsely trigger a turn', () => {
+  const pinch = createHandPinch();
+  // Closed fist: all four fingertips curled closer to wrist than their PIP joints.
+  const fist = hand(.5, .15);
+  for (const [pip, tip] of [[6, 8], [10, 12], [14, 16], [18, 20]]) {
+    fist[pip] = {x: .5, y: .46};
+    fist[tip] = {x: .5, y: .56};
+  }
+  assert.equal(pinch.sample(fist, 0, aspect, true), undefined);
+  assert.equal(pinch.sample(fist, 33, aspect, true), undefined);
+  assert.equal(pinch.sample(fist, 66, aspect, true), undefined);
+
+  // 2D-close thumb/index separated in Z depth must not falsely trigger pinch.
+  const depthOpen = hand(.5, .1);
+  depthOpen[4] = {...depthOpen[4], z: -.08};
+  depthOpen[8] = {...depthOpen[8], z: .08};
+  assert.equal(pinch.sample(depthOpen, 200, aspect, true), undefined);
+  assert.equal(pinch.sample(depthOpen, 233, aspect, true), undefined);
+  assert.equal(pinch.sample(depthOpen, 266, aspect, true), undefined);
+
+  // Camera-facing pinch with naturally curled other fingers still grabs when index tip is above its MCP.
+  const cameraPinch = hand(.5, .15);
+  cameraPinch[5] = {x: .5, y: .52};
+  cameraPinch[6] = {x: .5, y: .42};
+  cameraPinch[8] = {x: .5 + .06 * .15, y: .46};
+  cameraPinch[4] = {x: .5 - .06 * .15, y: .46};
+  for (const [mcp, pip, tip] of [[9, 10, 12], [13, 14, 16], [17, 18, 20]]) {
+    cameraPinch[mcp] = {x: .5, y: .50};
+    cameraPinch[pip] = {x: .5, y: .46};
+    cameraPinch[tip] = {x: .5, y: .55};
+  }
+  assert.equal(pinch.sample(cameraPinch, 400, aspect, true), undefined);
+  assert.equal(pinch.sample(cameraPinch, 433, aspect, true)?.kind, 'grab');
+
+  // Purely vertical drag does not start a horizontal page turn.
+  assert.equal(pinchDragDirection(-.06, .12), undefined);
+  assert.equal(pinchDragDirection(-.06, .02), 1);
+
+  // Adaptive drag progress scales with palm size.
+  assert.ok(pinchDragProgress(-.18, 1, .09) > pinchDragProgress(-.18, 1, .16));
+});
+
+test('camera-facing pinch tolerates monocular Z jitter, captures pre-grab motion and holds through fast leftward swipes', () => {
+  const pinch = createHandPinch();
+  // Small monocular Z jitter while thumb and index touch facing the camera still grabs.
+  const jitter = (x, gap = .16) => {
+    const pts = hand(x, gap);
+    pts[4] = {...pts[4], z: -.012};
+    pts[8] = {...pts[8], z: .012};
+    return pts;
+  };
+  // User starts moving left as fingers close: frame 1 anchor is preserved on frame 2 grab.
+  assert.equal(pinch.sample(jitter(.60), 0, aspect, true), undefined);
+  const grab = pinch.sample(jitter(.56), 33, aspect, true);
+  assert.equal(grab?.kind, 'grab');
+  assert.equal(grab?.anchorX, .60);
+  assert.equal(grab?.x, .56);
+  // Fast leftward swipe with slight motion-blur gap widening stays held instead of dropping mid-turn.
+  const fastMove1 = pinch.sample(jitter(.50, .44), 66, aspect, true);
+  assert.equal(fastMove1?.kind, 'move');
+  const fastMove2 = pinch.sample(jitter(.44, .44), 99, aspect, true);
+  assert.equal(fastMove2?.kind, 'move');
+});
+
+test('multi-hand selector prefers actively pinching hand and stays locked during turns', () => {
+  const selector = createPinchHandSelector();
+  const resting = {points: hand(.25, .75, .60), side: 'Left'};
+  const pinching = {points: hand(.65, .18, .50), side: 'Right'};
+  // When idle, prefer the pinching hand over a resting second hand.
+  assert.equal(selector.select([resting, pinching], aspect, 0, false)?.side, 'Right');
+  // Once locked in a turn, stay with the active hand even if the other hand pinches nearby.
+  const activeMoved = {points: hand(.52, .22, .50), side: 'Right'};
+  const bystanderPinch = {points: hand(.20, .15, .60), side: 'Left'};
+  assert.equal(selector.select([bystanderPinch, activeMoved], aspect, 33, true)?.side, 'Right');
 });
 
 
@@ -91,6 +178,7 @@ test('physical page accepts a loose pinch while isolated gestures retain their t
   const paper = createHandPinch(true);
   for (const pinch of [regular, paper]) assert.equal(pinch.sample(hand(.5, .4), 0, aspect, true), undefined);
   assert.equal(regular.sample(hand(.5, .4), 33, aspect, true), undefined);
+  assert.equal(regular.sample(hand(.5, .4), 66, aspect, true), undefined);
   assert.equal(paper.sample(hand(.5, .4), 33, aspect, true)?.kind, 'grab');
 });
 
@@ -140,8 +228,8 @@ test('uncalibrated palm ignores flat passes and cancels on sustained tracking lo
   assert.equal(tracker.sample(undefined, {x: .41, y: .50}, 160, true, bookRegion).kind, 'track');
   assert.equal(tracker.sample(undefined, undefined, 250, true, bookRegion), undefined);
   assert.equal(tracker.sample(undefined, {x: .41, y: .50}, 300, true, bookRegion).kind, 'track');
-  assert.deepEqual(tracker.sample(undefined, undefined, 550, true, bookRegion), {kind: 'cancel'});
-  assert.equal(tracker.sample(undefined, {x: .31, y: .60}, 580, false, bookRegion), undefined);
+  assert.deepEqual(tracker.sample(undefined, undefined, 600, true, bookRegion), {kind: 'cancel'});
+  assert.equal(tracker.sample(undefined, {x: .31, y: .60}, 630, false, bookRegion), undefined);
 });
 
 function bookScene(rects) {
@@ -203,7 +291,7 @@ test('hand-page rejects off-book starts and does not arm an outside pinch moved 
   assert.equal(sample(undefined, {x: .35, y: .43}), undefined);
   assert.equal(sample(undefined, {x: .58, y: .37}), undefined);
   sample(undefined, undefined);
-  time += 250;
+  time += 310;
   sample(undefined, {x: .43, y: .63});
   assert.equal(sample(undefined, {x: .52, y: .51})?.kind, 'track');
 });

@@ -1,10 +1,18 @@
-#!/usr/bin/ruby
+#!/bin/bash
+set -e
+cd "$(dirname "$0")"
 
+py="$(command -v python3 || true)"
+if [[ -n "$py" && -f "scripts/launch_full_edition.py" ]] && { [[ "$py" != "/usr/bin/python3" ]] || xcode-select -p >/dev/null 2>&1; }; then
+    exec "$py" -B scripts/launch_full_edition.py "$@"
+fi
+
+exec /usr/bin/ruby - "$@" <<'RUBY'
 require 'digest'
 require 'net/http'
 require 'webrick'
 
-root = File.realpath(__dir__)
+root = File.realpath(Dir.pwd)
 client = File.join(root, 'dist', 'client')
 abort '找不到 CARAPACE 的正式构建。请将启动文件放回项目文件夹，并保留 dist/client。' unless File.file?(File.join(client, 'index.html'))
 
@@ -51,3 +59,4 @@ unless ARGV.include?('--no-browser') || system('/usr/bin/open', url)
   warn "浏览器未自动打开。请访问 #{url}"
 end
 server.start
+RUBY

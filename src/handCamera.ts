@@ -20,16 +20,14 @@ declare global {
 }
 
 type CameraControls = {
-  onSwipe: (direction: -1 | 1, time: number) => void;
   onRedCornerTurn: (direction: -1 | 1) => RedCornerTurnResult;
-  onPinch: (event: PinchEvent, time: number) => void;
-  canSwipe: () => boolean;
+  onPinch: (event: PinchEvent, time: number) => boolean | void;
   canPinch: () => boolean;
   onPaper: (event: PageTurnEvent, time: number, animateLanding?: boolean) => void;
   canPaper: () => boolean;
 };
 
-export function startHandCamera({onSwipe, onRedCornerTurn, onPinch, canSwipe, canPinch, onPaper, canPaper}: CameraControls) {
+export function startHandCamera({onRedCornerTurn, onPinch, canPinch, onPaper, canPaper}: CameraControls) {
   const video = document.createElement('video');
   video.muted = true;
   video.playsInline = true;
@@ -315,19 +313,29 @@ export function startHandCamera({onSwipe, onRedCornerTurn, onPinch, canSwipe, ca
     debug.setStatus(mode === 'paper' ? '正在启动实体书跟踪' : '正在启动手势跟踪');
     const current = new HandWorker();
     worker = current;
-    const watchFrames = mode === 'paper' && typeof video.requestVideoFrameCallback === 'function';
+    const watchFrames = typeof video.requestVideoFrameCallback === 'function';
     let presentedFrame = 0;
+    let waitingForFrame = false;
     const watchFrame = (_now: number, metadata: VideoFrameCallbackMetadata) => {
       if (worker !== current) return;
       presentedFrame = metadata.presentedFrames;
       frameCallback = video.requestVideoFrameCallback(watchFrame);
+      if (waitingForFrame && presentedFrame !== lastVideoTime) {
+        waitingForFrame = false;
+        clearTimeout(timer);
+        void tick();
+      }
     };
     if (watchFrames) frameCallback = video.requestVideoFrameCallback(watchFrame);
     let lastCaptureAt = performance.now();
     let firstProcessedAt: number | undefined;
-    const schedule = (delay: number) => {timer = window.setTimeout(tick, delay);};
+    const schedule = (delay: number) => {
+      clearTimeout(timer);
+      timer = window.setTimeout(tick, delay);
+    };
     const tick = async () => {
       if (worker !== current) return;
+      waitingForFrame = false;
       const frameTime = watchFrames ? presentedFrame : video.currentTime;
       if (video.readyState < 2 || (watchFrames && presentedFrame === 0) || frameTime === lastVideoTime) {
         const stalledFor = performance.now() - lastCaptureAt;
@@ -339,19 +347,24 @@ export function startHandCamera({onSwipe, onRedCornerTurn, onPinch, canSwipe, ca
           latestMarkers = [];
           markersTime = -Infinity;
         }
-        schedule(8);
+        if (watchFrames) {
+          waitingForFrame = true;
+          schedule(120);
+        } else {
+          schedule(8);
+        }
         return;
       }
       lastVideoTime = frameTime;
       const time = performance.now();
       lastCaptureAt = time;
-      const swipeEnabled = canSwipe(), pinchEnabled = mode === 'paper' ? canPaper() : canPinch();
+      const pinchEnabled = mode === 'paper' ? canPaper() : canPinch();
       try {
-        const width = mode === 'paper' ? 480 : 320;
+        const width = 480;
         timer = window.setTimeout(() => recover('读取摄像头画面超时'), 5000);
         const bitmap = await createImageBitmap(video, {resizeWidth: width, resizeHeight: Math.round(width * video.videoHeight / video.videoWidth)});
         if (worker !== current) {bitmap.close(); return;}
-        try {current.postMessage({type: 'frame', bitmap, time, diagnostics: debug.visible, canSwipe: swipeEnabled, canPinch: pinchEnabled}, [bitmap]);}
+        try {current.postMessage({type: 'frame', bitmap, time, diagnostics: debug.visible, canPinch: pinchEnabled}, [bitmap]);}
         catch (error) {bitmap.close(); throw error;}
         clearTimeout(timer);
         timer = window.setTimeout(() => recover('摄像头追踪处理超时'), 5000);
@@ -376,16 +389,20 @@ export function startHandCamera({onSwipe, onRedCornerTurn, onPinch, canSwipe, ca
         const grip: PinchEvent = data.grip;
         clearTimeout(pinchTimer);
         pinchTimer = 0;
-        if (grip.kind === 'grab' || grip.kind === 'move') {
-          pinchTimer = window.setTimeout(cancelPinch, PINCH_LOSS_MS - elapsed);
+        const accepted = onPinch(grip, data.time);
+        if (grip.kind === 'grab' && accepted === false) {
+          current.postMessage({type: 'reset-pinch'});
+        } else if (grip.kind === 'grab' || grip.kind === 'move') {
+          pinchTimer = window.setTimeout(cancelPinch, Math.max(0, PINCH_LOSS_MS - elapsed));
         }
-        onPinch(grip, data.time);
+      } else if (data.type === 'frame' && !data.pinching && pinchTimer && !tracksHandPage()) {
+        clearTimeout(pinchTimer);
+        pinchTimer = 0;
       }
       if (data.paperHand && elapsed < PINCH_LOSS_MS) {
         handleHandPage(data.paperHand, data.time);
         paperUnconfirmedUntil = data.paperUnconfirmed ? performance.now() + 1000 : 0;
       }
-      if (data.direction && elapsed < 300) onSwipe(data.direction, data.time);
       if (usesBrowserRedCorners() && data.red) {
         const red: ReturnType<ReturnType<typeof createRedCornerTracker>['sample']> = data.red;
         redAnchors = red.anchors;
@@ -478,11 +495,19 @@ export function startHandCamera({onSwipe, onRedCornerTurn, onPinch, canSwipe, ca
           }
         }
       }
-      schedule(data.type === 'frame' ? Math.max(4, frameInterval - elapsed) : 0);
+      if (data.type === 'frame' && watchFrames) {
+        if (presentedFrame !== lastVideoTime) {
+          schedule(0);
+        } else {
+          waitingForFrame = true;
+          schedule(120);
+        }
+      } else {
+        schedule(data.type === 'frame' ? Math.max(4, frameInterval - elapsed) : 0);
+      }
       if (data.bitmap) {
         try {
-          const gesture = data.direction === 1 ? '向左挥手' : data.direction === -1 ? '向右挥手' :
-            data.grip?.kind === 'release' ? '已松开捏合' : data.grip?.kind === 'cancel' ? '捏合跟踪丢失' : undefined;
+          const gesture = data.grip?.kind === 'release' ? '已松开捏合' : data.grip?.kind === 'cancel' ? '捏合跟踪丢失' : undefined;
           const handPageStatus = performance.now() < paperUnconfirmedUntil ? '未确认纸页移动 · 已退回' :
             paperStatus.startsWith('翻页进度') ? `${paperStatus} · ${data.paperConfirmed ? '已看到纸页移动' : '等待纸页动作'}` :
             !data.bookRegion ? '正在找书 · 请让平放的书页完整入镜' :
@@ -530,7 +555,7 @@ export function startHandCamera({onSwipe, onRedCornerTurn, onPinch, canSwipe, ca
         audio: false,
         video: {
           ...(deviceId ? {deviceId: {exact: deviceId}} : {facingMode: {ideal: 'user'}}),
-          width: {ideal: 640}, height: {ideal: 480}, frameRate: {ideal: 30, max: 30},
+          width: {ideal: 640}, height: {ideal: 480}, frameRate: {ideal: 30},
         },
       });
       if (!active() || version !== captureVersion) {next.getTracks().forEach(track => track.stop()); return;}

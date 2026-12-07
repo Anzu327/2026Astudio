@@ -16,7 +16,7 @@ for(const file of ['editorialPainter.ts','painter.ts']){
 }
 // Freeze every source dependency of the approved pre-revision edition.
 const narrativeCommit='aefd1349f6536dea8b15a3feaad05ad34009eaa9';
-for(const path of execFileSync('git',['ls-tree','-r','--name-only',narrativeCommit,'src'],{encoding:'utf8'}).trim().split('\n')){
+for(const path of execFileSync('git',['ls-tree','-r','--name-only',narrativeCommit,'src'],{encoding:'utf8'}).trim().split(/\r?\n/)){
  const destination=`qa/narrative-reference/${path}`;
  await mkdir(destination.slice(0,destination.lastIndexOf('/')),{recursive:true});
  await writeFile(destination,execFileSync('git',['show',`${narrativeCommit}:${path}`]));

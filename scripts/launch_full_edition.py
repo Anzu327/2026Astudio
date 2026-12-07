@@ -5,6 +5,7 @@ import hashlib
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import sys
 from threading import Thread
 from urllib.request import urlopen
 import webbrowser
@@ -16,6 +17,12 @@ STATUS_PATH = '/__carapace_launcher'
 
 
 def main():
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, 'reconfigure'):
+            try:
+                stream.reconfigure(encoding='utf-8', errors='replace')
+            except (OSError, ValueError):
+                pass
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--no-browser', action='store_true')
     args = parser.parse_args()
@@ -28,9 +35,14 @@ def main():
     class FullEditionRequest(SimpleHTTPRequestHandler):
         extensions_map = {
             **SimpleHTTPRequestHandler.extensions_map,
-            '.js': 'application/javascript',
-            '.mjs': 'application/javascript',
+            '.css': 'text/css; charset=utf-8',
+            '.js': 'application/javascript; charset=utf-8',
+            '.mjs': 'application/javascript; charset=utf-8',
+            '.svg': 'image/svg+xml',
+            '.ttf': 'font/ttf',
             '.wasm': 'application/wasm',
+            '.webp': 'image/webp',
+            '.woff2': 'font/woff2',
         }
 
         def do_GET(self):

@@ -6,7 +6,7 @@
 .letter-frame{position:absolute;top:0}
 .letter-frame>canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0}
 .letter-grid{position:absolute;inset:0;display:grid;opacity:.65}
-.letter-grid>span{display:flex;align-items:center;justify-content:center;overflow:var(--mono-summary-cell-overflow);font-variation-settings:'wght' 100;font-weight:100;line-height:1}
+.letter-grid>span{display:flex;align-items:center;justify-content:center;overflow:var(--letter-cell-overflow);font-variation-settings:'wght' 100;font-weight:100;line-height:1}
 
 
 

@@ -1,25 +1,24 @@
 import './visionWorkerRuntime';
 import {FilesetResolver, HandLandmarker} from '@mediapipe/tasks-vision';
-import {createHandPinch} from './handPinch';
+import {createHandPinch, createPinchHandSelector} from './handPinch';
 import {createHandPageTracker} from './handPage';
 import {bookPaperFrame, createBookRegionTracker, type BookRegion} from './bookRegion';
 import {createPaperTurnEvidence} from './paperTurnEvidence';
 import {createPaperHandSelection} from './paperHandSelection';
-import {createHandSwipe} from './handSwipe';
 import {createPageSurfaceTracker} from './pageSurface';
 import {createPageAutoCalibrator} from './pageAutoCalibration';
 import type {PaperMethod} from './handCameraDebug';
 import {findPageMarkers} from './physicalPage';
 import {createPageEdgeScanner, pageLuma, type EdgeCalibration} from './pageEdge';
-import {createRedCornerTracker, defaultRedCornerSettings} from './redCornerTracker';
+import {createBookHomography, createRedCornerTracker, defaultRedCornerSettings} from './redCornerTracker';
 import type {Point} from './physicalPage';
 
 const scope = self as unknown as {
   onmessage: (event: MessageEvent) => void;
   postMessage: (message: unknown, transfer?: Transferable[]) => void;
 };
-const swipe = createHandSwipe();
 let pinch: ReturnType<typeof createHandPinch>;
+const pinchHandSelector = createPinchHandSelector();
 const handPage = createHandPageTracker();
 const bookLocator = createBookRegionTracker();
 const paperEvidence = createPaperTurnEvidence();
@@ -39,9 +38,72 @@ let redCorners = createRedCornerTracker();
 let calibrateRedCorners: boolean | Point[] = false;
 let redSettings = defaultRedCornerSettings;
 let editingRedCorners = false;
+let lastRedAnchors: Point[] = [];
+let prevBookPatch: Uint8Array | undefined;
+const bookMotionHistory: {time: number; u: number}[] = [];
+
+function sampleBookMotion(image: ImageData, anchors: Point[], time: number): {motionDir?: -1 | 1; motionEnergy: number} {
+  const homography = createBookHomography(anchors);
+  if (!homography) {
+    prevBookPatch = undefined;
+    bookMotionHistory.length = 0;
+    return {motionEnergy: 0};
+  }
+  const gw = 32, gh = 16;
+  const patch = new Uint8Array(gw * gh);
+  const {data, width, height} = image;
+  for (let row = 0; row < gh; row++) {
+    const v = -0.25 + (row / (gh - 1)) * 1.3;
+    for (let col = 0; col < gw; col++) {
+      const u = col / (gw - 1);
+      const pt = homography.unproject({x: u, y: v});
+      if (!pt) continue;
+      const px = Math.round(pt.x * width);
+      const py = Math.round(pt.y * height);
+      if (px < 0 || px >= width || py < 0 || py >= height) continue;
+      const idx = (py * width + px) * 4;
+      patch[row * gw + col] = Math.round(data[idx] * 0.299 + data[idx + 1] * 0.587 + data[idx + 2] * 0.114);
+    }
+  }
+  if (!prevBookPatch) {
+    prevBookPatch = patch;
+    return {motionEnergy: 0};
+  }
+  let total = 0, weightedU = 0;
+  for (let row = 0; row < gh; row++) {
+    for (let col = 0; col < gw; col++) {
+      const i = row * gw + col;
+      const diff = Math.abs(patch[i] - prevBookPatch[i]);
+      if (diff >= 18) {
+        total += diff;
+        weightedU += diff * (col / (gw - 1));
+      }
+    }
+  }
+  prevBookPatch = patch;
+  const energy = total / (gw * gh * 255);
+  while (bookMotionHistory.length && time - bookMotionHistory[0].time > 350) bookMotionHistory.shift();
+  if (energy >= 0.015 && total > 0) bookMotionHistory.push({time, u: weightedU / total});
+  let motionDir: -1 | 1 | undefined;
+  if (bookMotionHistory.length >= 2) {
+    const firstU = bookMotionHistory[0].u;
+    const lastU = bookMotionHistory[bookMotionHistory.length - 1].u;
+    const du = lastU - firstU;
+    if (Math.abs(du) >= 0.16) {
+      if (du < 0 && firstU >= 0.48 && lastU <= 0.56) motionDir = 1;
+      else if (du > 0 && firstU <= 0.52 && lastU >= 0.44) motionDir = -1;
+    }
+  }
+  return {motionDir, motionEnergy: energy};
+}
 
 scope.onmessage = async ({data}) => {
   try {
+    if (data.type === 'reset-pinch') {
+      pinch?.reset();
+      pinchHandSelector.reset();
+      return;
+    }
     if (data.type === 'red-corner-calibration') {
       calibrateRedCorners = data.points ?? true;
       return;
@@ -67,6 +129,9 @@ scope.onmessage = async ({data}) => {
       if (data.mode === 'paper') paperMethod = data.paperMethod;
       if (paperMethod === 'red-corners-browser') {
         redCorners = createRedCornerTracker(data.redAnchors);
+        lastRedAnchors = data.redAnchors ?? [];
+        prevBookPatch = undefined;
+        bookMotionHistory.length = 0;
         redSettings = data.redSettings;
         editingRedCorners = data.editingRedCorners;
       }
@@ -86,15 +151,26 @@ scope.onmessage = async ({data}) => {
       const simd = await FilesetResolver.isSimdSupported();
       const runtime = 'mediapipe/vision_wasm' + (simd ? '' : '_nosimd') + '_internal';
       const files = {wasmLoaderPath: asset(runtime + '.js'), wasmBinaryPath: asset(runtime + '.wasm')};
-      detector = await HandLandmarker.createFromOptions(files, {
-        canvas: new OffscreenCanvas(320, 240),
-        baseOptions: {modelAssetPath: asset('models/hand_landmarker.task'), delegate: 'CPU'},
-        runningMode: 'VIDEO',
-        numHands: handTrack ? 2 : 1,
-        minHandDetectionConfidence: handTrack ? .40 : .55,
-        minHandPresenceConfidence: handTrack ? .40 : .5,
-        minTrackingConfidence: .5,
-      });
+      const commonOptions = {
+        canvas: new OffscreenCanvas(480, 360),
+        runningMode: 'VIDEO' as const,
+        numHands: 2,
+        minHandDetectionConfidence: handTrack ? .40 : .45,
+        minHandPresenceConfidence: .40,
+        minTrackingConfidence: handTrack ? .45 : .35,
+      };
+      const modelAssetPath = asset('models/hand_landmarker.task');
+      try {
+        detector = await HandLandmarker.createFromOptions(files, {
+          ...commonOptions,
+          baseOptions: {modelAssetPath, delegate: 'GPU'},
+        });
+      } catch {
+        detector = await HandLandmarker.createFromOptions(files, {
+          ...commonOptions,
+          baseOptions: {modelAssetPath, delegate: 'CPU'},
+        });
+      }
       scope.postMessage({type: 'ready'});
       return;
     }
@@ -113,9 +189,14 @@ scope.onmessage = async ({data}) => {
           const image = paperCanvas.getImageData(0, 0, width, height);
           if (paperMethod === 'red-corners-browser') {
             const markers = findPageMarkers(image, 'red', redSettings.minS, redSettings.minV);
+            const {motionDir, motionEnergy} = lastRedAnchors.length === 4 && !editingRedCorners
+              ? sampleBookMotion(image, lastRedAnchors, data.time)
+              : {motionDir: undefined, motionEnergy: 0};
             const red = redCorners.sample(markers, data.time, calibrateRedCorners, {
               width, height, radius: redSettings.radius, editing: editingRedCorners,
+              flightMarkers: markers, motionDir, motionEnergy, allowSingleSideFallback: false,
             });
+            lastRedAnchors = red.anchors;
             tracking = {red, markers, calibrationAttempt: Boolean(calibrateRedCorners), manualCalibration: Array.isArray(calibrateRedCorners)};
             calibrateRedCorners = false;
           } else if (paperMethod === 'marker') {
@@ -155,16 +236,18 @@ scope.onmessage = async ({data}) => {
           lastBookScan = data.time;
         }
       }
-      const selection = handTrack ? handSelection.select(landmarks.map((points, index) => ({
+      const candidates = landmarks.map((points, index) => ({
         points,
         side: handedness[index]?.[0]?.categoryName,
-      })), bookRegion, wasFollowing) : undefined;
+      }));
+      const selection = handTrack ? handSelection.select(candidates, bookRegion, wasFollowing) : undefined;
       if (selection?.switched) {
         pinch = createHandPinch(true);
         handPage.resetHand();
       }
-      const hand = handTrack ? selection?.hand?.points : landmarks[0];
-      const otherHands = handTrack ? landmarks.filter(points => points !== hand) : [];
+      const selectedPinchHand = handTrack ? undefined : pinchHandSelector.select(candidates, aspect, data.time, pinch.pinching);
+      const hand = handTrack ? selection?.hand?.points : selectedPinchHand?.points;
+      const otherHands = landmarks.filter(points => points !== hand);
       if (bookFrame && !wasFollowing) paperEvidence.observeRest(bookFrame, bookRegion, hand ?? [], otherHands);
       const enabled = data.canPinch && (!handTrack || paperEvidence.ready);
       const grip = pinch.sample(hand, data.time, aspect, enabled);
@@ -179,11 +262,17 @@ scope.onmessage = async ({data}) => {
         paperEvidence.resetTurn();
         turnDirection = undefined;
       }
-      const direction = handTrack ? undefined :
-        swipe.sample(hand, data.time, aspect, data.canSwipe && !pinch.blocksSwipe(data.time));
-      const frame = {type: 'frame', grip: handTrack ? undefined : grip, direction, paperHand, paperConfirmed, paperUnconfirmed, time: data.time};
+      const frame = {
+        type: 'frame',
+        grip: handTrack ? undefined : grip,
+        pinching: pinch.pinching,
+        paperHand,
+        paperConfirmed,
+        paperUnconfirmed,
+        time: data.time,
+      };
       if (data.diagnostics) {
-        scope.postMessage({...frame, bitmap, hand, otherHands, bookRegion, paperReady: paperEvidence.ready, pinching: pinch.pinching}, [bitmap]);
+        scope.postMessage({...frame, bitmap, hand, otherHands, bookRegion, paperReady: paperEvidence.ready}, [bitmap]);
         transferred = true;
       } else {
         scope.postMessage(frame);

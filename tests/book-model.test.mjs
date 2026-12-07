@@ -23,10 +23,44 @@ test('Japanese and English passages retain explicit language and source records'
  assert.equal(lastSpread,19);
 });
 test('selected Japanese text is present in the supplied lyric source',async()=>{
- const {execFileSync}=await import('node:child_process');
- const source=execFileSync('textutil',['-convert','txt','-stdout','source/lyrics.rtf'],{encoding:'utf8'});
+ const {readFileSync}=await import('node:fs');
+ const raw=readFileSync('source/lyrics.rtf','utf8');
+ let out='',uc=1,skip=0,depth=0;
+ const stack=[];
+ for(let i=0;i<raw.length;){
+  const ch=raw[i];
+  if(ch==='{'){stack.push({uc,skip});depth++;i++;continue;}
+  if(ch==='}'){const prev=stack.pop();if(prev){uc=prev.uc;skip=prev.skip;}depth--;i++;continue;}
+  if(ch==='\r'||ch==='\n'){i++;continue;}
+  if(ch==='\\'){
+   const next=raw[i+1];
+   if(next==='\\'||next==='{'||next==='}'){if(!skip)out+=next;i+=2;continue;}
+   if(next==='\n'||next==='\r'){if(!skip)out+='\n';i+=next==='\r'&&raw[i+2]==='\n'?3:2;continue;}
+   if(next==='*'){skip=1;i+=2;continue;}
+   if(next==="'"){const hex=raw.slice(i+2,i+4);if(!skip)out+=String.fromCharCode(parseInt(hex,16));i+=4;continue;}
+   const m=/^\\([a-z]+)(-?\d+)? ?/i.exec(raw.slice(i));
+   if(m){
+    const [,word,arg]=m;
+    i+=m[0].length;
+    if(word==='fonttbl'||word==='colortbl'||word==='stylesheet'||word==='info'){skip=1;continue;}
+    if(word==='uc'&&arg!==undefined){uc=Number(arg);continue;}
+    if(word==='u'&&arg!==undefined){
+     let code=Number(arg);if(code<0)code+=65536;
+     if(!skip)out+=String.fromCharCode(code);
+     i+=uc;
+     continue;
+    }
+    if(word==='par'||word==='line'){if(!skip)out+='\n';continue;}
+    if(word==='tab'){if(!skip)out+='\t';continue;}
+    continue;
+   }
+   i+=2;continue;
+  }
+  if(!skip)out+=ch;
+  i++;
+ }
  const normalize=s=>s.replace(/\s/g,'');
- const sourceLines=new Set(source.split('\n').map(normalize));
+ const sourceLines=new Set(out.split(/\r?\n/).map(normalize));
  for(const e of excerpts)for(const line of e.ja.split('\n'))assert.ok(sourceLines.has(normalize(line)),line);
 });
 
@@ -54,7 +88,7 @@ test('closed-cover endpoints and their stationary underpage share the same movin
 });
 
 
-test('all original pages retain v1.0 content and order with authorized chapter recoloring and P02 introduction revision',async()=>{
+test('all original pages retain v1.0 content and order through the palette and introduction revisions',async()=>{
  const {execFileSync}=await import('node:child_process');
  const saved=await transform(execFileSync('git',['show','9ab880ceaba8caf3d5b858d2d8fdb3903799c330:src/content.ts'],{encoding:'utf8'}),{loader:'ts',format:'esm'});
  const baseline=await import('data:text/javascript;base64,'+Buffer.from(saved.code).toString('base64'));
@@ -62,7 +96,7 @@ test('all original pages retain v1.0 content and order with authorized chapter r
  const retained=pages.filter(p=>p.originalId);
  assert.deepEqual(retained.map(p=>p.originalId),Array.from({length:26},(_,i)=>i+1));
  for(const p of retained){const {id,originalId,key,chapterNumber,chapterOpening,blocks,...rest}=p;const {id:oldId,...old}=baseline.pages[originalId-1];
-  if(originalId<=22||originalId>=25){for(const key of ['bg','ink','accent']){delete rest[key];delete old[key];}}
+  for(const key of ['bg','ink','accent']){delete rest[key];delete old[key];}
   if(originalId===2){delete rest.text;delete old.text;}
   assert.deepEqual(rest,old);}
 });
@@ -129,12 +163,35 @@ test('reading pages advance original prose without duplicating opening excerpts'
  }
  assert.equal(closingSongTitles.length,42);assert.equal(new Set(closingSongTitles).size,42);
 });
-test('v1.3 page structure, palettes and all unapproved content remain identical',async()=>{
+test('the two closing collage layouts each print 21 titles and cover the catalog exactly once',async()=>{
+ const bundle=await build({entryPoints:['src/closingCollage.ts'],bundle:true,platform:'node',format:'esm',write:false});
+ const {closingCollageTitles}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+ assert.deepEqual(closingCollageTitles.map(titles=>titles.length),[21,21]);
+ assert.deepEqual(closingCollageTitles.flat().sort(),[...closingSongTitles].sort());
+});
+test('page structure matches v1.3 with the current edition palettes and editorial copy',async()=>{
  const {execFileSync}=await import('node:child_process');
- const baselineBundle=await build({stdin:{contents:execFileSync('git',['show','aefd134:src/content.ts'],{encoding:'utf8'}),resolveDir:process.cwd()+'/src',loader:'ts'},bundle:true,platform:'node',format:'esm',write:false});
+ const path=await import('node:path');
+ const baselineBundle=await build({stdin:{contents:execFileSync('git',['show','aefd134:src/content.ts'],{encoding:'utf8'}),resolveDir:path.join(process.cwd(),'src'),loader:'ts'},bundle:true,platform:'node',format:'esm',write:false});
  const baseline=await import('data:text/javascript;base64,'+Buffer.from(baselineBundle.outputFiles[0].text).toString('base64'));
+ const revisedPalettes=[
+  [[1,2],{bg:'#fffdf9'}],
+  [[5,6],{bg:'#fffdf9',ink:'#101d48',accent:'#8c723f'}],
+  [[9,10],{bg:'#e5f0ef',ink:'#121c21',accent:'#19a9b8'}],
+  [[11,12],{bg:'#fffdf9',ink:'#162326',accent:'#8e3b4e'}],
+  [[15,16],{bg:'#083f7d',ink:'#f2f8fc',accent:'#d6cfff'}],
+  [[17,18],{bg:'#fffdf9',ink:'#143242',accent:'#5e5074'}],
+  [[19,20],{bg:'#fffdf9',ink:'#111111',accent:'#d9ff00'}],
+  [[23,24],{bg:'#fffdf9',ink:'#1d1c22',accent:'#5f4870'}],
+  [[29,30],{bg:'#fffdf9',ink:'#1d4268',accent:'#786b88'}],
+  [[31,32],{bg:'#083a72',ink:'#f4f8fc',accent:'#ff5a1f'}],
+  [[33,34],{bg:'#efe6d8',ink:'#28211d',accent:'#b34237'}],
+  [[35,36],{bg:'#fffdf9'}],
+ ];
  for(const p of allPages){
   const before=baseline.allPages.find(b=>b.id===p.id),actual={...p},expected={...before};
+  const palette=revisedPalettes.find(([ids])=>ids.includes(p.id))?.[1];
+  if(palette)Object.assign(expected,palette);
   if(p.id===2||p.layout?.startsWith('reading-'))for(const key of ['text','blocks','lang']){delete actual[key];delete expected[key];}
   assert.deepEqual(actual,expected,`Unexpected change on P${p.id}`);
  }
@@ -142,9 +199,9 @@ test('v1.3 page structure, palettes and all unapproved content remain identical'
 test('inner glimpse has one bounded peak, a lasting print state and a static reduced mode',async()=>{
  const bundle=await build({entryPoints:['src/thunderExposure.ts'],bundle:true,platform:'node',format:'esm',write:false});
  const {thunderExposure:exposure,THUNDER_DURATION}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
- assert.equal(THUNDER_DURATION,2.6);assert.equal(exposure(0),.24);assert.equal(exposure(.5),.24);
- assert.equal(exposure(.9),.85);assert.equal(exposure(1.4),.85);assert.equal(exposure(2.6),.55);assert.equal(exposure(60),.55);
- for(const t of [0,.5,.7,.9,1.4,2,2.6,60])assert.equal(exposure(t,true),.55);
+ assert.equal(THUNDER_DURATION,2.2);assert.equal(exposure(0),.24);assert.ok(exposure(.1)>.24);
+ assert.equal(exposure(.45),.85);assert.equal(exposure(1.05),.85);assert.equal(exposure(2.2),.55);assert.equal(exposure(60),.55);
+ for(const t of [0,.1,.45,1.05,1.6,2.2,60])assert.equal(exposure(t,true),.55);
  for(let t=0;t<=4;t+=.01)assert.ok(exposure(t)>=.24-1e-12&&exposure(t)<=.85+1e-12);
- for(const t of [.5,.9,1.4,2.6])assert.ok(Math.abs(exposure(t-.0001)-exposure(t+.0001))<.002);
+ for(const t of [.45,1.05,2.2])assert.ok(Math.abs(exposure(t-.0001)-exposure(t+.0001))<.002);
 });

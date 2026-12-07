@@ -27,6 +27,12 @@ The local implementation updates positions and normals on the CPU; the original 
 - Desktop module: https://paper.design/mono/_next/static/chunks/0-d6iba-b45-6.js
 - Grain: https://paper.design/mono/_next/static/media/monoMagazineTexture.2alrgz5ynltjb.webp
 
+## Interior material follow-up
+
+The October desktop module URL now returns 404. The [archived public desktop bundle](https://github.com/JosssphZhou/openzine/blob/main/renderer/reference/desktop.published.js) provides the original paper shader for comparison. CARAPACE retains its metalness, base roughness, grain scale, seventh-power fiber curve, roughness and color weights, and the 4% reverse-print coefficient. The local grain file's SHA-256 matches the [archived asset manifest](https://github.com/JosssphZhou/openzine/blob/main/renderer/reference/assets.json#L225).
+
+Paper Mono classifies ink by face luminance. CARAPACE compares the face color to each interior page's stock color so dark unprinted paper does not acquire ink gloss. The reverse sample is measured against its own stock and contributes subtly through unprinted areas. Paper Mono renders a two-sided mesh using a single grain UV. CARAPACE mirrors the grain coordinate on its separate reverse meshes to keep the same fiber position on both sides, including the stationary page after landing. Each cover keeps its existing shading.
+
 ## Occlusion and background repair
 
 The exposed-sheet stack weighting now follows the source ordering: earlier unturned leaves sit above later ones, while later turned leaves sit above earlier ones. Blank pile meshes clone the corresponding printed resting surface and are lowered by 0.004 per layer, removing the previously inverted pile that covered the manuscript.

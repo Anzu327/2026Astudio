@@ -24,7 +24,7 @@ const result=await build({
  plugins:[{
   name:'carapace-offline-assets',enforce:'pre',
   transform(code,id){
-   if(id===path.join(root,'src/styles.css'))return code.replace(/\/assets\/[\w.-]+/g,p=>assets[p]??p);
+   if(path.resolve(id)===path.resolve(root,'src','styles.css'))return code.replace(/\/assets\/[\w.-]+/g,p=>assets[p]??p);
   }
  }],
  define:{'process.env.NODE_ENV':JSON.stringify('production')},

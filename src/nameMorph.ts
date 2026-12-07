@@ -18,7 +18,7 @@ export function overPrologueName(u:number,v:number){
 }
 function name(c:CanvasRenderingContext2D,x:number,y:number,p:number){
  c.save();c.font=JA;const jaWidth=c.measureText(japanese).width;c.font=EN;
- bounds={x:x-900,y,width:p>0?Math.max(c.measureText(english).width,jaWidth):c.measureText(english).width,height:58};
+ bounds={x,y,width:p>0?Math.max(c.measureText(english).width,jaWidth):c.measureText(english).width,height:58};
  if(p<=0||p>=1){c.font=p>=1?JA:EN;c.fillText(p>=1?japanese:english,x,y);c.restore();return;}
  masks??={en:sample(english,EN),ja:sample(japanese,JA)};
  // Deterministic paths make fast hover reversals retrace the current ink field.
@@ -34,7 +34,7 @@ function name(c:CanvasRenderingContext2D,x:number,y:number,p:number){
  }
  c.restore();
 }
-export function paintPrologueIntroduction(c:CanvasRenderingContext2D,t:string,p=0,startY=405,x=1080,width=620){
+export function paintPrologueIntroduction(c:CanvasRenderingContext2D,t:string,p:number,startY:number,x:number,width:number){
  c.save();c.font=EN;let line='',y=startY;
  const draw=()=>{const content=line.trimEnd(),at=content.indexOf(english);
   if(at<0)c.fillText(content,x,y);

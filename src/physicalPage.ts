@@ -19,8 +19,12 @@ export function findPageMarkers({data, width, height}: ImageData, color: 'magent
   for (let i = 0; i < size; i++) {
     const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
     if (color === 'red') {
-      const chroma = r - Math.min(g, b);
-      if (chroma > 0 && r >= minV && chroma * 255 >= minS * r && Math.abs(g - b) * 3 <= chroma) mask[i] = 1;
+      const minGB = Math.min(g, b), maxGB = Math.max(g, b);
+      const chroma = r - minGB;
+      const redDominance = r - maxGB;
+      // Strict crimson ratio (R >= 1.9 * max(G, B), R - max(G, B) >= 48) eliminates skin/fingertip shadows completely.
+      const hueOk = g > b ? (g - b) * 5 <= chroma : (b - g) * 3 <= chroma;
+      if (chroma > 0 && redDominance >= 48 && r * 10 >= maxGB * 19 && r >= minV && chroma * 255 >= minS * r && hueOk) mask[i] = 1;
     } else if (r > 105 && b > 55 && r - g > 55 && b - g > 24) mask[i] = 1;
   }
   const queue = new Int32Array(size);

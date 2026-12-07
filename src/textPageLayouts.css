@@ -1,0 +1,111 @@
+.text-page-proof {
+  position: fixed;
+  inset: 0 auto auto -10000px;
+  width: 900px;
+  height: 1240px;
+  pointer-events: none;
+  color: var(--page-ink);
+  background: var(--page-paper);
+  font: 38px/1.38 Cormorant, Georgia, serif;
+  font-synthesis: weight style;
+}
+
+.text-page-proof svg { position: absolute; inset: 0; }
+.text-page-proof p { margin: 0; }
+.text-page-proof .folio {
+  position: absolute;
+  bottom: 32px;
+  left: 48px;
+  font: 18px/1 Paper, monospace;
+}
+
+.text-page-split .cue-lead,
+.text-page-split .cue-reply {
+  position: absolute;
+  left: 56px;
+  color: var(--page-paper);
+  white-space: nowrap;
+}
+.text-page-split .cue-lead {
+  top: 99px;
+  font: 81px/.98 Bodoni, Georgia, serif;
+}
+.text-page-split .cue-reply {
+  top: 181px;
+  font: italic 46px/1.1 Bodoni, Georgia, serif;
+}
+.text-page-split .turned-reading {
+  position: absolute;
+  top: 1068px;
+  left: 43px;
+  width: 712px;
+  color: var(--page-paper);
+  font-size: 39px;
+  line-height: 1.25;
+  --ink-angle: -90deg;
+}
+.text-page-split .archive {
+  position: absolute;
+  top: 861px;
+  left: 449px;
+  width: 383px;
+  font-size: 39px;
+  line-height: 1.25;
+}
+.text-page-split .folio { color: var(--page-paper); }
+
+.text-page-fracture .fragment-title,
+.text-page-fracture .fragment-side {
+  position: absolute;
+  white-space: nowrap;
+  color: var(--page-paper);
+}
+.text-page-fracture .fragment-title {
+  top: 106px;
+  left: 69px;
+  font: italic 88px/.95 Bodoni, Georgia, serif;
+  --ink-angle: -7deg;
+}
+.text-page-fracture .fragment-side {
+  top: 383px;
+  left: 866px;
+  font: 800 54px/1 "Noto Sans JP", sans-serif;
+  letter-spacing: .12em;
+  color: color-mix(in srgb, var(--page-ink) 67%, var(--page-paper));
+  --ink-angle: 90deg;
+}
+.text-page-fracture .slip {
+  position: absolute;
+  line-height: 1.28;
+}
+.text-page-fracture .slip-1 { left: 77px; top: 298px; width: 647px; }
+.text-page-fracture .slip-2 { left: 190px; top: 529px; width: 522px; }
+.text-page-fracture .slip-3 { left: 85px; top: 759px; width: 683px; }
+.text-page-fracture .slip-4 { left: 210px; top: 933px; width: 620px; }
+.text-page-fracture mark {
+  background: var(--page-ink);
+  color: var(--page-paper);
+  padding-inline: 7px;
+  white-space: nowrap;
+}
+.text-page-fracture .folio { left: auto; right: 48px; }
+
+.text-page-atlas .curve-type {
+  fill: var(--page-ink);
+  font: italic 43px Bodoni, Georgia, serif;
+}
+.text-page-atlas .flow {
+  position: absolute;
+  top: 413px;
+  left: 92px;
+  width: 730px;
+  font-size: 39px;
+  line-height: 1.42;
+}
+.text-page-atlas .contour-void {
+  float: right;
+  width: 407px;
+  height: 600px;
+  shape-outside: ellipse(99% 50% at 100% 50%);
+  shape-margin: 28px;
+}

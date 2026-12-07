@@ -450,10 +450,12 @@ chapters.forEach((ch,i)=>Object.assign(ch,chapterVisuals[i].separator));
 // The source edition stays intact for content comparisons and recoverability.
 export const themedOriginalPages:Page[]=originalPages.map(p=>{
  // Scoped editorial revision: the prologue and chapter II response only.
- if([1,2].includes(p.id))return {...p,bg:'#f0ece3',ink:'#242522',accent:'#242522',...(p.id===2?{blocks:introductionBlocks,text:introductionBlocks.map(b=>b.text).join('\n\n')}:{})};
+ if([1,2].includes(p.id))return {...p,bg:'#fffdf9',ink:'#242522',accent:'#242522',...(p.id===2?{blocks:introductionBlocks,text:introductionBlocks.map(b=>b.text).join('\n\n')}:{})};
  if([9,10].includes(p.id))return {...p,bg:'#f0eedf',ink:'#233c5a',accent:'#3d65a1'};
+ if([13,14].includes(p.id))return {...p,bg:'#fffdf9',ink:'#111111',accent:'#d9ff00'};
  if([19,20].includes(p.id))return {...p,bg:'#fffdf9',ink:'#2465ad',accent:'#2465ad'};
- if(p.kind==='gallery')return {...p,bg:'#eee9de',ink:'#292b29',accent:'#45443e'};
+ if([23,24].includes(p.id))return {...p,bg:'#efe6d8',ink:'#28211d',accent:'#b34237'};
+ if(p.kind==='gallery')return {...p,bg:'#fffdf9',ink:'#292b29',accent:'#45443e'};
  const theme=originalChapterVisual(p.id);
  return theme?{...p,...theme.palette}:p;
 });

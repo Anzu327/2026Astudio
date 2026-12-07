@@ -11,7 +11,13 @@ type DiagnosticFrame = {
   otherHands?: Landmark[][];
   pinching?: boolean;
   markers?: Marker[];
-  redCorners?: {anchors: Point[]; occupied: boolean[]; counts: number[]};
+  redCorners?: {
+    anchors: Point[];
+    occupied: boolean[];
+    counts: number[];
+    trails?: Point[][];
+    flightPolygon?: Point[];
+  };
   guides?: readonly MarkerPair[];
   outlines?: readonly Point[][];
   paperPoints?: Point[];
@@ -417,6 +423,33 @@ export function createHandCameraDebug(controls: {
         if (redCorners) {
           liveAnchors = redCorners.anchors;
           const points = draft ?? liveAnchors;
+          if (!draft && redCorners.flightPolygon?.length === 4) {
+            const poly = redCorners.flightPolygon;
+            context.strokeStyle = 'rgba(130, 185, 255, 0.65)';
+            context.lineWidth = 1;
+            context.setLineDash([4, 4]);
+            context.beginPath();
+            context.moveTo(poly[0].x * width, poly[0].y * height);
+            for (let i = 1; i < poly.length; i++) context.lineTo(poly[i].x * width, poly[i].y * height);
+            context.closePath();
+            context.stroke();
+            context.setLineDash([]);
+          }
+          if (!draft && redCorners.trails?.length) {
+            context.strokeStyle = '#ffd746';
+            context.lineWidth = 2;
+            for (const trail of redCorners.trails) {
+              if (!trail.length) continue;
+              context.beginPath();
+              context.moveTo(trail[0].x * width, trail[0].y * height);
+              for (let i = 1; i < trail.length; i++) context.lineTo(trail[i].x * width, trail[i].y * height);
+              context.stroke();
+              const tip = trail[trail.length - 1];
+              context.beginPath();
+              context.arc(tip.x * width, tip.y * height, 4.5, 0, 2 * Math.PI);
+              context.stroke();
+            }
+          }
           const radii = redCornerRadii(points, width, height, settings.radius);
           points.forEach((point, index) => {
             const x = point.x * width, y = point.y * height;
