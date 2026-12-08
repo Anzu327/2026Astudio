@@ -401,9 +401,12 @@ export function startHandCamera({
       const swipeEnabled = mode === 'hand' && canSwipe();
       const pinchEnabled = mode === 'paper' ? canPaper() : canPinch();
       try {
-        const width = Math.min(video.videoWidth || 640, 640);
+        const vw = video.videoWidth || 640;
+        const vh = video.videoHeight || 360;
         timer = window.setTimeout(() => recover('读取摄像头画面超时'), 5000);
-        const bitmap = await createImageBitmap(video, {resizeWidth: width, resizeHeight: Math.round(width * video.videoHeight / video.videoWidth)});
+        const bitmap = vw > 640
+          ? await createImageBitmap(video, {resizeWidth: 640, resizeHeight: Math.round(640 * vh / vw)})
+          : await createImageBitmap(video);
         if (worker !== current) {bitmap.close(); return;}
         const wantHand = !debug.visible && viewfinder.wantsFrame;
         try {current.postMessage({type: 'frame', bitmap, time, diagnostics: debug.visible, wantHand, canSwipe: swipeEnabled, canPinch: pinchEnabled}, [bitmap]);}
@@ -665,7 +668,7 @@ export function startHandCamera({
         audio: false,
         video: {
           ...(deviceId ? {deviceId: {exact: deviceId}} : {facingMode: {ideal: 'user'}}),
-          width: {ideal: 1280}, height: {ideal: 720}, frameRate: {ideal: 30},
+          width: {ideal: 640}, height: {ideal: 360}, frameRate: {ideal: 30},
         },
       });
       if (!active() || version !== captureVersion) {next.getTracks().forEach(track => track.stop()); return;}

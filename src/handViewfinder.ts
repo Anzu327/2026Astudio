@@ -121,6 +121,19 @@ export function createHandViewfinder() {
   canvas.height = CANVAS_H;
   canvas.setAttribute('aria-hidden', 'true');
   const ctx = canvas.getContext('2d');
+  // Pre-cache static CRT gradients once instead of reallocating them on every camera frame.
+  let bloomGrad: CanvasGradient | undefined;
+  let vignetteGrad: CanvasGradient | undefined;
+  if (ctx) {
+    bloomGrad = ctx.createRadialGradient(CANVAS_W * 0.5, CANVAS_H * 0.46, 8, CANVAS_W * 0.5, CANVAS_H * 0.5, CANVAS_W * 0.58);
+    bloomGrad.addColorStop(0, 'rgba(205, 232, 224, 0.085)');
+    bloomGrad.addColorStop(0.55, 'rgba(185, 162, 207, 0.025)');
+    bloomGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    vignetteGrad = ctx.createRadialGradient(CANVAS_W * 0.5, CANVAS_H * 0.5, CANVAS_H * 0.22, CANVAS_W * 0.5, CANVAS_H * 0.5, CANVAS_W * 0.64);
+    vignetteGrad.addColorStop(0, 'rgba(6, 11, 9, 0)');
+    vignetteGrad.addColorStop(0.68, 'rgba(6, 11, 9, 0.26)');
+    vignetteGrad.addColorStop(1, 'rgba(3, 6, 5, 0.82)');
+  }
 
   // Subtle CRT scanlines + RGB phosphor grille + curved glass reflections
   const glass = document.createElement('div');
@@ -345,12 +358,10 @@ export function createHandViewfinder() {
     ctx.fillRect(0, 0, w, h);
 
     // Subtle phosphor center bloom (gives CRT tube luminous depth behind the glass)
-    const bloom = ctx.createRadialGradient(w * 0.5, h * 0.46, 8, w * 0.5, h * 0.5, w * 0.58);
-    bloom.addColorStop(0, 'rgba(205, 232, 224, 0.085)');
-    bloom.addColorStop(0.55, 'rgba(185, 162, 207, 0.025)');
-    bloom.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = bloom;
-    ctx.fillRect(0, 0, w, h);
+    if (bloomGrad) {
+      ctx.fillStyle = bloomGrad;
+      ctx.fillRect(0, 0, w, h);
+    }
 
     // Gentle rolling CRT refresh band
     const bandY = ((time * 0.022) % (h + 56)) - 28;
@@ -362,12 +373,10 @@ export function createHandViewfinder() {
     ctx.fillRect(0, bandY - 22, w, 44);
 
     // Thick curved CRT corner tube vignette
-    const vignette = ctx.createRadialGradient(w * 0.5, h * 0.5, h * 0.22, w * 0.5, h * 0.5, w * 0.64);
-    vignette.addColorStop(0, 'rgba(6, 11, 9, 0)');
-    vignette.addColorStop(0.68, 'rgba(6, 11, 9, 0.26)');
-    vignette.addColorStop(1, 'rgba(3, 6, 5, 0.82)');
-    ctx.fillStyle = vignette;
-    ctx.fillRect(0, 0, w, h);
+    if (vignetteGrad) {
+      ctx.fillStyle = vignetteGrad;
+      ctx.fillRect(0, 0, w, h);
+    }
 
     // Subtle phosphor framing corners inside the tube
     const padX = 16;

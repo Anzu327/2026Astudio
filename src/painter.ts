@@ -297,6 +297,8 @@ function getIncenseRing(ink:string){
 // A separate print plate keeps experimental overprinting out of complete passages.
 const companionMasks=new Map<string,HTMLCanvasElement>();
 let companionWork:HTMLCanvasElement|undefined;
+let companionWorkStamp='';
+let companionMetrics:{jp:string;en:string;jpUnit:number;enUnit:number}|undefined;
 function companionType(c:CanvasRenderingContext2D,p:Page,left:Page,right:Page,time:number,reduced:boolean){
  const key=p.accent??p.ink;let mask=companionMasks.get(key);
  if(!mask){
@@ -313,25 +315,31 @@ function companionType(c:CanvasRenderingContext2D,p:Page,left:Page,right:Page,ti
   companionMasks.set(key,mask);
  }
  if(!companionWork){companionWork=document.createElement('canvas');companionWork.width=W*2;companionWork.height=H;}
- const t=companionWork.getContext('2d')!;
- t.globalCompositeOperation='source-over';t.clearRect(0,0,W*2,H);
- t.drawImage(mask,0,0);
- t.globalCompositeOperation='source-atop';t.textBaseline='top';
- t.font=`22px ${MONO}`;t.fillStyle='#f3ebc8';
- const english=right.text.replace(/\n/g,' ')+'   ·   ',japanese=left.text.replace(/\n/g,' ')+'　・　';
- const drift=reduced?0:time*44;
- const jpUnit=Math.max(200,t.measureText(japanese).width);
- const enUnit=Math.max(200,t.measureText(english).width);
- const rows=[280,325,570,615,740,785,850];
- rows.forEach((y,i)=>{
-  const dir=i%2?-1:1;
-  const jShift=((dir*drift)%jpUnit+jpUnit)%jpUnit;
-  const eShift=((dir*drift)%enUnit+enUnit)%enUnit;
-  for(let x=65-jpUnit+jShift;x<920;x+=jpUnit)t.fillText(japanese,x,y);
-  for(let x=975-enUnit+eShift;x<W*2+enUnit;x+=enUnit){
-   t.fillText(english,x,y);t.fillText(english,x,y+27);
+ const stamp=`${key}:${reduced?0:time}`;
+ if(companionWorkStamp!==stamp){
+  const t=companionWork.getContext('2d')!;
+  t.globalCompositeOperation='source-over';t.clearRect(0,0,W*2,H);
+  t.drawImage(mask,0,0);
+  t.globalCompositeOperation='source-atop';t.textBaseline='top';
+  t.font=`22px ${MONO}`;t.fillStyle='#f3ebc8';
+  const english=right.text.replace(/\n/g,' ')+'   ·   ',japanese=left.text.replace(/\n/g,' ')+'　・　';
+  if(!companionMetrics||companionMetrics.jp!==japanese||companionMetrics.en!==english){
+   companionMetrics={jp:japanese,en:english,jpUnit:Math.max(200,t.measureText(japanese).width),enUnit:Math.max(200,t.measureText(english).width)};
   }
- });
+  const {jpUnit,enUnit}=companionMetrics;
+  const drift=reduced?0:time*44;
+  const rows=[280,325,570,615,740,785,850];
+  rows.forEach((y,i)=>{
+   const dir=i%2?-1:1;
+   const jShift=((dir*drift)%jpUnit+jpUnit)%jpUnit;
+   const eShift=((dir*drift)%enUnit+enUnit)%enUnit;
+   for(let x=65-jpUnit+jShift;x<920;x+=jpUnit)t.fillText(japanese,x,y);
+   for(let x=975-enUnit+eShift;x<W*2+enUnit;x+=enUnit){
+    t.fillText(english,x,y);t.fillText(english,x,y+27);
+   }
+  });
+  companionWorkStamp=stamp;
+ }
  c.drawImage(companionWork,0,0);
 }
 const keisoudoSpecimens=new Map<string,HTMLCanvasElement>();
@@ -401,6 +409,9 @@ function sketchCircle(c:CanvasRenderingContext2D,cx:number,cy:number,r:number,se
  c.restore();
 }
 let gusareOpeningGround:HTMLCanvasElement|undefined;
+let gusareFrontOverlay:HTMLCanvasElement|undefined;
+let jinkouBackBase:HTMLCanvasElement|undefined;
+let jinkouFrontOverlay:HTMLCanvasElement|undefined;
 function getGusareOpeningGround(){
  if(gusareOpeningGround)return gusareOpeningGround;
  const canvas=document.createElement('canvas');canvas.width=W*2;canvas.height=H;
@@ -616,127 +627,149 @@ export function paint(page:Page,canvas:HTMLCanvasElement,assets:Assets,state:Pai
   const cyan='#22b5c6',deepTeal='#0d5563',rose='#d96b82',crimson='#8f3046',tape='#e5c9ae',ink='#121c21',paper='#f4f2ec';
   const t=state.reduced?0:state.time;
 
-  // 0. 沈香学 atmospheric sky-to-horizon ground: aqua-teal mist → blush-rose horizon → warm ivory base
-  c.save();
-  const sky=c.createLinearGradient(0,0,0,H);
-  sky.addColorStop(0,'#a9dde3');
-  sky.addColorStop(.26,'#d7eeef');
-  sky.addColorStop(.47,'#f2e9e6');
-  sky.addColorStop(.58,'#f3c6d0');
-  sky.addColorStop(.70,'#e5eff0');
-  sky.addColorStop(1,'#eef0ea');
-  c.fillStyle=sky;
-  c.fillRect(0,0,W*2,H);
-  // Subtle halftone sky dots across the upper aqua band (echoing 沈香学 jacket print texture)
-  c.fillStyle=deepTeal;
-  c.globalAlpha=.10;
-  for(let hy=8;hy<420;hy+=14){
-   const rDot=Math.max(.6,2.1*(1-hy/420));
-   for(let hx=(hy%28?7:0);hx<W*2;hx+=14){c.fillRect(hx,hy,rDot,rDot);}
+  if(!jinkouBackBase){
+   const cv=document.createElement('canvas');cv.width=W*2;cv.height=H;
+   const g=cv.getContext('2d')!;g.textBaseline='top';
+   // 0. 沈香学 atmospheric sky-to-horizon ground: aqua-teal mist → blush-rose horizon → warm ivory base
+   g.save();
+   const sky=g.createLinearGradient(0,0,0,H);
+   sky.addColorStop(0,'#a9dde3');
+   sky.addColorStop(.26,'#d7eeef');
+   sky.addColorStop(.47,'#f2e9e6');
+   sky.addColorStop(.58,'#f3c6d0');
+   sky.addColorStop(.70,'#e5eff0');
+   sky.addColorStop(1,'#eef0ea');
+   g.fillStyle=sky;
+   g.fillRect(0,0,W*2,H);
+   // Subtle halftone sky dots across the upper aqua band (echoing 沈香学 jacket print texture)
+   g.fillStyle=deepTeal;
+   g.globalAlpha=.10;
+   for(let hy=8;hy<420;hy+=14){
+    const rDot=Math.max(.6,2.1*(1-hy/420));
+    for(let hx=(hy%28?7:0);hx<W*2;hx+=14){g.fillRect(hx,hy,rDot,rDot);}
+   }
+   g.restore();
+
+   // 1. Diagonal translucent newsprint tape slash
+   g.save();
+   g.fillStyle='rgba(255,253,248,.48)';
+   g.beginPath();g.moveTo(1480,0);g.lineTo(1660,0);g.lineTo(1160,1240);g.lineTo(980,1240);g.closePath();g.fill();
+   g.restore();
+
+   // 2. Stepped electric 沈香学 cyan lower field (notched cleanly above bottom reading copy)
+   g.save();
+   g.fillStyle=cyan;
+   g.globalAlpha=.88;
+   g.beginPath();
+   g.moveTo(0,665);g.lineTo(680,665);g.lineTo(680,745);g.lineTo(990,745);g.lineTo(990,640);
+   g.lineTo(1675,640);g.lineTo(1675,985);g.lineTo(945,985);g.lineTo(945,1045);g.lineTo(0,1045);
+   g.closePath();g.fill();
+   g.restore();
+
+   // 3. Colliding crimson & horizon blush-rose blocks with multiply overprint
+   g.save();
+   g.globalCompositeOperation='multiply';
+   g.fillStyle=crimson;g.globalAlpha=.84;
+   g.beginPath();g.moveTo(-20,410);g.lineTo(395,295);g.lineTo(525,655);g.lineTo(40,785);g.closePath();g.fill();
+   g.fillStyle=rose;g.globalAlpha=.76;
+   g.beginPath();g.moveTo(1560,640);g.lineTo(1715,640);g.lineTo(1715,965);g.lineTo(1625,965);g.closePath();g.fill();
+   // Diagonal torn tape slip across lower-left
+   g.globalCompositeOperation='source-over';
+   g.save();g.translate(390,775);g.rotate(26*Math.PI/180);
+   g.fillStyle=tape;g.globalAlpha=.92;g.fillRect(0,0,460,82);
+   displayType(g,'上辺の私自身なんだよ  THE CARAPACE',16,24,`22px ${MONO}`,{color:crimson,alpha:.62});
+   displayType(g,'EVEN BENEATH A HARD SHELL',16,52,`18px ${MONO}`,{color:ink,alpha:.5});
+   g.restore();
+   g.restore();
+   jinkouBackBase=cv;
   }
-  c.restore();
+  c.drawImage(jinkouBackBase,offset,0,W,H,offset,0,W,H);
 
-  // 1. Diagonal translucent newsprint tape slash & top vertical stripe bar (surface wave sweep)
-  c.save();
-  c.fillStyle='rgba(255,253,248,.48)';
-  c.beginPath();c.moveTo(1480,0);c.lineTo(1660,0);c.lineTo(1160,1240);c.lineTo(980,1240);c.closePath();c.fill();
-  c.fillStyle=deepTeal;
-  let si=0;
-  for(let sx=640;sx<875;sx+=14,si++){
-   c.globalAlpha=t>0?.42+.58*(.5+.5*Math.sin(t*3.8-si*.55)):1;
-   c.fillRect(sx,0,6,158);
-  }
-  c.restore();
-
-  // 2. Stepped electric 沈香学 cyan lower field (notched cleanly above bottom reading copy)
-  c.save();
-  c.fillStyle=cyan;
-  c.globalAlpha=.88;
-  c.beginPath();
-  c.moveTo(0,665);c.lineTo(680,665);c.lineTo(680,745);c.lineTo(990,745);c.lineTo(990,640);
-  c.lineTo(1675,640);c.lineTo(1675,985);c.lineTo(945,985);c.lineTo(945,1045);c.lineTo(0,1045);
-  c.closePath();c.fill();
-  c.restore();
-
-  // 3. Colliding crimson & horizon blush-rose blocks with multiply overprint
-  c.save();
-  c.globalCompositeOperation='multiply';
-  c.fillStyle=crimson;c.globalAlpha=.84;
-  c.beginPath();c.moveTo(-20,410);c.lineTo(395,295);c.lineTo(525,655);c.lineTo(40,785);c.closePath();c.fill();
-  c.fillStyle=rose;c.globalAlpha=.76;
-  c.beginPath();c.moveTo(1560,640);c.lineTo(1715,640);c.lineTo(1715,965);c.lineTo(1625,965);c.closePath();c.fill();
-  // Diagonal torn tape slip across lower-left
-  c.globalCompositeOperation='source-over';
-  c.save();c.translate(390,775);c.rotate(26*Math.PI/180);
-  c.fillStyle=tape;c.globalAlpha=.92;c.fillRect(0,0,460,82);
-  displayType(c,'上辺の私自身なんだよ  THE CARAPACE',16,24,`22px ${MONO}`,{color:crimson,alpha:.62});
-  displayType(c,'EVEN BENEATH A HARD SHELL',16,52,`18px ${MONO}`,{color:ink,alpha:.5});
-  c.restore();
-  c.restore();
-
-  // 4. 沈香学 rising incense-smoke stippled halo ring behind the right mountain peak
-  c.save();
-  const ring=getIncenseRing(ink);
-  c.translate(1235,345);
-  c.rotate(-t*.24);
-  c.globalAlpha=t>0?.80+.20*Math.sin(t*1.6):1;
-  c.drawImage(ring,-ring.width/2,-ring.height/2);
-  c.restore();
-
-  // 5. Central 沈香学 mountain & scalloped shell basin illustration
-  openingPrint(c,assets,chapterVisuals[1].openingAsset!,-80,-20,1960,1300);
-
-  // 5b. Diagonal torn tape slip peeking cleanly over the lower-left cyan block
-  c.save();c.translate(310,800);c.rotate(22*Math.PI/180);
-  c.fillStyle=tape;c.globalAlpha=.94;c.fillRect(0,0,430,78);
-  displayType(c,'上辺の私自身なんだよ  THE CARAPACE',16,20,`20px ${MONO}`,{color:crimson,alpha:.72});
-  displayType(c,'EVEN BENEATH A HARD SHELL',16,48,`17px ${MONO}`,{color:ink,alpha:.58});
-  c.restore();
-
-  // 6. Top overlapping 5-line micro-repeat stack: sequential "上辺" surface sweep
-  const activeRow=t>0?Math.floor((t*2.6)%5):-1;
-  for(let i=0;i<5;i++){
-   const lit=i===activeRow;
-   displayType(c,'上辺の私自身なんだよ',370+(i%2)*4+(lit?5:0),34+i*17,`25px ${SHIP}`,{color:lit?crimson:ink,alpha:t>0?(lit?1:.52):.88});
+  // Dynamic top vertical stripe bar (left leaf only)
+  if(offset===0){
+   c.save();
+   c.fillStyle=deepTeal;
+   let si=0;
+   for(let sx=640;sx<875;sx+=14,si++){
+    c.globalAlpha=t>0?.42+.58*(.5+.5*Math.sin(t*3.8-si*.55)):1;
+    c.fillRect(sx,0,6,158);
+   }
+   c.restore();
   }
 
-  // 7. Deconstructed Chapter 02 stamp at top-left (cleanly separated from stack)
-  displayType(c,'02',46,18,`italic 900 128px ${PLAY}`,{color:crimson,angle:-8});
-  displayType(c,'02',58,26,`128px ${ANTON}`,{stroke:ink,lineWidth:2.2,fill:false,angle:-8,alpha:.78});
-  displayType(c,'THE CARAPACE',192,118,`17px ${MONO}`,{color:ink,tracking:'4px',angle:-3});
-
-  // 8. Wild bouncing / tilting Japanese collage display: 上辺の 私自身 なんだよ
-  displayType(c,'上',-16,172,`252px ${DELA}`,{color:ink,angle:-7});
-  displayType(c,'辺',196,224,`196px ${SHIP}`,{color:ink,angle:11});
-  displayType(c,'の',368,184,`142px ${KAI}`,{color:deepTeal,angle:-15});
-  // Cutout white 私 over crimson + crashing black 自 + teal 身
-  displayType(c,'私',52,468,`248px ${DELA}`,{color:paper,angle:-10});
-  displayType(c,'自',274,430,`222px ${SHIP}`,{color:ink,angle:8});
-  displayType(c,'身',454,474,`205px ${DELA}`,{color:deepTeal,angle:-12});
-  // Upside-down mirrored ghost echo under 私自身 (Carson "ylppus" motif)
-  displayType(c,'私自身',448,748,`74px ${SHIP}`,{color:ink,scaleY:-1,angle:-7,alpha:.9});
-  // Diagonal stuttering cascade of なんだよ drifting gently along the rising incense smoke
-  for(let i=0;i<4;i++){
-   const drift=t>0?Math.sin(t*2.1-i*.9):0;
-   displayType(c,'なんだよ',1355+i*30+drift*4,368+i*48-drift*6,`52px ${KAI}`,{color:i%2===0?ink:deepTeal,angle:34,alpha:(1-i*.15)*(t>0?.65+.35*(.5+.5*drift):1)});
+  // 4. 沈香学 rising incense-smoke stippled halo ring behind the right mountain peak (right leaf only)
+  if(offset===W){
+   c.save();
+   const ring=getIncenseRing(ink);
+   c.translate(1235,345);
+   c.rotate(-t*.24);
+   c.globalAlpha=t>0?.80+.20*Math.sin(t*1.6):1;
+   c.drawImage(ring,-ring.width/2,-ring.height/2);
+   c.restore();
   }
 
-  // 9. Colliding multi-font English cleanly in the upper-right sky over the spray ring: A HARD (rigid, motionless)
-  displayType(c,'A',1148,38,`182px ${EN}`,{color:ink,angle:-10});
-  displayType(c,'HARD',1268,94,`800 116px ${SYNE}`,{color:ink,angle:6,tracking:'-6px'});
+  if(!jinkouFrontOverlay){
+   const cv=document.createElement('canvas');cv.width=W*2;cv.height=H;
+   const g=cv.getContext('2d')!;g.textBaseline='top';
+   // 5. Central 沈香学 mountain & scalloped shell basin illustration
+   openingPrint(g,assets,chapterVisuals[1].openingAsset!,-80,-20,1960,1300);
 
-  // 10. Lower-right "soft." intermittently trembles softly ("the inside trembles softly") against rigid "A HARD"
-  const tremPhase=t>0?(t%1.6)/1.6:1;
-  const tremEnv=tremPhase<.55?Math.sin(Math.PI*tremPhase/.55):0;
-  const jx=(p:number,amp:number)=>tremEnv*Math.sin(t*38+p)*amp;
-  const jy=(p:number,amp:number)=>tremEnv*Math.cos(t*43+p)*amp;
-  displayType(c,'s',1028+jx(.2,3.4),782+jy(.2,2.2),`172px ${ANTON}`,{color:paper,angle:-5+jx(.2,.7)});
-  displayType(c,'o',1124+jx(1.5,3.8),768+jy(1.5,2.4),`italic 900 194px ${PLAY}`,{color:ink,angle:4+jy(1.5,.8)});
-  displayType(c,'f',1264+jx(2.9,3.2),752+jy(2.9,2.2),`202px ${EN}`,{color:deepTeal,angle:-8+jx(2.9,.6)});
-  displayType(c,'t',1360+jx(4.1,3.8),788+jy(4.1,2.4),`800 162px ${SYNE}`,{color:crimson,angle:9+jy(4.1,.8)});
-  displayType(c,'.',1480+jx(5.3,3.0),802+jy(5.3,2.0),`176px ${ANTON}`,{color:ink});
-  // Giant bleeding black serif S hugging the right edge
-  displayType(c,'S',1515,610,`italic 900 390px ${PLAY}`,{color:ink,angle:-6});
+   // 5b. Diagonal torn tape slip peeking cleanly over the lower-left cyan block
+   g.save();g.translate(310,800);g.rotate(22*Math.PI/180);
+   g.fillStyle=tape;g.globalAlpha=.94;g.fillRect(0,0,430,78);
+   displayType(g,'上辺の私自身なんだよ  THE CARAPACE',16,20,`20px ${MONO}`,{color:crimson,alpha:.72});
+   displayType(g,'EVEN BENEATH A HARD SHELL',16,48,`17px ${MONO}`,{color:ink,alpha:.58});
+   g.restore();
+
+   // 7. Deconstructed Chapter 02 stamp at top-left (cleanly separated from stack)
+   displayType(g,'02',46,18,`italic 900 128px ${PLAY}`,{color:crimson,angle:-8});
+   displayType(g,'02',58,26,`128px ${ANTON}`,{stroke:ink,lineWidth:2.2,fill:false,angle:-8,alpha:.78});
+   displayType(g,'THE CARAPACE',192,118,`17px ${MONO}`,{color:ink,tracking:'4px',angle:-3});
+
+   // 8. Wild bouncing / tilting Japanese collage display: 上辺の 私自身 なんだよ
+   displayType(g,'上',-16,172,`252px ${DELA}`,{color:ink,angle:-7});
+   displayType(g,'辺',196,224,`196px ${SHIP}`,{color:ink,angle:11});
+   displayType(g,'の',368,184,`142px ${KAI}`,{color:deepTeal,angle:-15});
+   // Cutout white 私 over crimson + crashing black 自 + teal 身
+   displayType(g,'私',52,468,`248px ${DELA}`,{color:paper,angle:-10});
+   displayType(g,'自',274,430,`222px ${SHIP}`,{color:ink,angle:8});
+   displayType(g,'身',454,474,`205px ${DELA}`,{color:deepTeal,angle:-12});
+   // Upside-down mirrored ghost echo under 私自身 (Carson "ylppus" motif)
+   displayType(g,'私自身',448,748,`74px ${SHIP}`,{color:ink,scaleY:-1,angle:-7,alpha:.9});
+
+   // 9. Colliding multi-font English cleanly in the upper-right sky over the spray ring: A HARD (rigid, motionless)
+   displayType(g,'A',1148,38,`182px ${EN}`,{color:ink,angle:-10});
+   displayType(g,'HARD',1268,94,`800 116px ${SYNE}`,{color:ink,angle:6,tracking:'-6px'});
+   jinkouFrontOverlay=cv;
+  }
+  c.drawImage(jinkouFrontOverlay,offset,0,W,H,offset,0,W,H);
+
+  // 6. Top overlapping 5-line micro-repeat stack: sequential "上辺" surface sweep (left leaf only)
+  if(offset===0){
+   const activeRow=t>0?Math.floor((t*2.6)%5):-1;
+   for(let i=0;i<5;i++){
+    const lit=i===activeRow;
+    displayType(c,'上辺の私自身なんだよ',370+(i%2)*4+(lit?5:0),34+i*17,`25px ${SHIP}`,{color:lit?crimson:ink,alpha:t>0?(lit?1:.52):.88});
+   }
+  }
+
+  // Dynamic right-leaf foreground: drifting なんだよ cascade + trembling "soft." + giant right-edge S
+  if(offset===W){
+   for(let i=0;i<4;i++){
+    const drift=t>0?Math.sin(t*2.1-i*.9):0;
+    displayType(c,'なんだよ',1355+i*30+drift*4,368+i*48-drift*6,`52px ${KAI}`,{color:i%2===0?ink:deepTeal,angle:34,alpha:(1-i*.15)*(t>0?.65+.35*(.5+.5*drift):1)});
+   }
+   const tremPhase=t>0?(t%1.6)/1.6:1;
+   const tremEnv=tremPhase<.55?Math.sin(Math.PI*tremPhase/.55):0;
+   const jx=(p:number,amp:number)=>tremEnv*Math.sin(t*38+p)*amp;
+   const jy=(p:number,amp:number)=>tremEnv*Math.cos(t*43+p)*amp;
+   displayType(c,'s',1028+jx(.2,3.4),782+jy(.2,2.2),`172px ${ANTON}`,{color:paper,angle:-5+jx(.2,.7)});
+   displayType(c,'o',1124+jx(1.5,3.8),768+jy(1.5,2.4),`italic 900 194px ${PLAY}`,{color:ink,angle:4+jy(1.5,.8)});
+   displayType(c,'f',1264+jx(2.9,3.2),752+jy(2.9,2.2),`202px ${EN}`,{color:deepTeal,angle:-8+jx(2.9,.6)});
+   displayType(c,'t',1360+jx(4.1,3.8),788+jy(4.1,2.4),`800 162px ${SYNE}`,{color:crimson,angle:9+jy(4.1,.8)});
+   displayType(c,'.',1480+jx(5.3,3.0),802+jy(5.3,2.0),`176px ${ANTON}`,{color:ink});
+   displayType(c,'S',1515,610,`italic 900 390px ${PLAY}`,{color:ink,angle:-6});
+  }
   break;}
 
  case 4:
@@ -747,11 +780,32 @@ export function paint(page:Page,canvas:HTMLCanvasElement,assets:Assets,state:Pai
   // Chapter 03 — 奥底に眠るルーツ (ぐされ): Gravitational descent & submerged echo.
   const t=state.reduced?0:state.time;
   const breath=t>0?Math.sin(t*1.15):0;
-  // Layer 1: Giant ROOTS with submerged vertical reflection breathing behind right side.
-  displayType(c,'ROOTS',1092,136,`292px ${ANTON}`,{color:page.ink,alpha:.94,tracking:'4px'});
-  displayType(c,'ROOTS',1092,194+breath*12,`292px ${ANTON}`,{stroke:'#38e8f5',lineWidth:2.2,fill:false,alpha:.54+.28*Math.abs(breath),tracking:'4px'});
-  // Layer 2: Chain-wrapped refrigerator & descending roots artwork.
-  openingPrint(c,assets,chapterVisuals[2].openingAsset!,-80,-95,1950,1300,false);
+  // Layer 1: Giant ROOTS with submerged vertical reflection breathing behind right side (right leaf only).
+  if(offset===W){
+   displayType(c,'ROOTS',1092,136,`292px ${ANTON}`,{color:page.ink,alpha:.94,tracking:'4px'});
+   displayType(c,'ROOTS',1092,194+breath*12,`292px ${ANTON}`,{stroke:'#38e8f5',lineWidth:2.2,fill:false,alpha:.54+.28*Math.abs(breath),tracking:'4px'});
+  }
+  // Layers 2–5: Static chain-wrapped refrigerator artwork + typography (cached once to avoid per-frame shadowBlur).
+  if(!gusareFrontOverlay){
+   const cv=document.createElement('canvas');cv.width=W*2;cv.height=H;
+   const g=cv.getContext('2d')!;g.textBaseline='top';
+   openingPrint(g,assets,chapterVisuals[2].openingAsset!,-80,-95,1950,1300,false);
+   displayType(g,'03',60,34,`78px ${EN}`,{color:page.ink});
+   displayType(g,'INWARD DESCENT',162,56,`20px ${MONO}`,{color:accent,tracking:'6px'});
+   g.save();g.strokeStyle=accent;g.globalAlpha=.48;g.lineWidth=1.2;
+   g.beginPath();g.moveTo(68,128);g.lineTo(68,990);g.moveTo(60,390);g.lineTo(76,390);g.moveTo(60,740);g.lineTo(76,740);g.stroke();
+   g.restore();
+   displayType(g,'奥底',-12,142,`226px ${DELA}`,{color:page.ink,tracking:'-10px'});
+   g.save();g.shadowColor=page.bg;g.shadowBlur=16;
+   verticalDisplay(g,'に眠る',84,424,86,SHIP,{color:page.ink,step:92});
+   verticalDisplay(g,'ルーツ',218,538,116,KAI,{color:page.ink,step:126,scaleY:1.12});
+   g.restore();
+   displayType(g,'I LIVED',1165,768,`italic 900 140px ${PLAY}`,{color:accent,tracking:'-2px'});
+   g.save();g.strokeStyle=accent;g.globalAlpha=.55;g.lineWidth=1.2;
+   g.beginPath();g.moveTo(1170,948);g.lineTo(1715,948);g.stroke();g.restore();
+   gusareFrontOverlay=cv;
+  }
+  c.drawImage(gusareFrontOverlay,offset,0,W,H,offset,0,W,H);
   // ぐされ CRT TV OSD & phosphor refresh clipped cleanly inside the refrigerator-top CRT glass screen.
   if(t>0){
    const {x:screenX,y:screenY,w:screenW,h:screenH,r:screenR}=CH3_CRT_SCREEN;
@@ -778,27 +832,13 @@ export function paint(page:Page,canvas:HTMLCanvasElement,assets:Assets,state:Pai
    c.fillText('GUSARE // 生きた証',screenX+22,screenY+screenH-24);
    c.restore();
    // Tiny CRT power standby LED pulsing softly on the lower-left TV bezel knob
-   c.save();
-   c.fillStyle='#d8f4ea';c.globalAlpha=.35+.55*(.5+.5*Math.sin(t*3.2));
-   c.beginPath();c.arc(808,286,3.4,0,Math.PI*2);c.fill();
-   c.restore();
+   if(offset===0){
+    c.save();
+    c.fillStyle='#d8f4ea';c.globalAlpha=.35+.55*(.5+.5*Math.sin(t*3.2));
+    c.beginPath();c.arc(808,286,3.4,0,Math.PI*2);c.fill();
+    c.restore();
+   }
   }
-  // Layer 3: Bespoke Chapter 03 index (clean structural vertical hairline, no generic ocean depth meter).
-  displayType(c,'03',60,34,`78px ${EN}`,{color:page.ink});
-  displayType(c,'INWARD DESCENT',162,56,`20px ${MONO}`,{color:accent,tracking:'6px'});
-  c.save();c.strokeStyle=accent;c.globalAlpha=.48;c.lineWidth=1.2;
-  c.beginPath();c.moveTo(68,128);c.lineTo(68,990);c.moveTo(60,390);c.lineTo(76,390);c.moveTo(60,740);c.lineTo(76,740);c.stroke();
-  c.restore();
-  // Layer 4: Descending Japanese root typography (high-contrast ice ink with subtle depth shadow).
-  displayType(c,'奥底',-12,142,`226px ${DELA}`,{color:page.ink,tracking:'-10px'});
-  c.save();c.shadowColor=page.bg;c.shadowBlur=16;
-  verticalDisplay(c,'に眠る',84,424,86,SHIP,{color:page.ink,step:92});
-  verticalDisplay(c,'ルーツ',218,538,116,KAI,{color:page.ink,step:126,scaleY:1.12});
-  c.restore();
-  // Layer 5: Sweeping proof-of-life italic on lower-right.
-  displayType(c,'I LIVED',1165,768,`italic 900 140px ${PLAY}`,{color:accent,tracking:'-2px'});
-  c.save();c.strokeStyle=accent;c.globalAlpha=.55;c.lineWidth=1.2;
-  c.beginPath();c.moveTo(1170,948);c.lineTo(1715,948);c.stroke();c.restore();
   break;}
 
  case 6:{

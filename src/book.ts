@@ -22,7 +22,7 @@ type Turn={tilt:number;dir:number;from:number;to:number;p:number;target:number;s
 export type BookHandle={go:(direction:number)=>void;setReduced:(v:boolean)=>void;destroy:()=>void};
 export async function createBook(host:HTMLElement,onChange:(index:number)=>void,onReady:()=>void,onError:()=>void):Promise<BookHandle>{
  if(new URLSearchParams(location.search).get('mode')==='flat'){onError();return {go:()=>{},setReduced:()=>{},destroy:()=>{}};}
- let renderer:THREE.WebGLRenderer;try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});}catch{onError();return {go:()=>{},setReduced:()=>{},destroy:()=>{}};}
+ let renderer:THREE.WebGLRenderer;try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'default'});}catch{onError();return {go:()=>{},setReduced:()=>{},destroy:()=>{}};}
  renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.shadowMap.autoUpdate=false;renderer.outputColorSpace=THREE.SRGBColorSpace;host.appendChild(renderer.domElement);
  const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(40,1,.1,100);camera.position.set(0,0,5.2);camera.lookAt(0,0,0);
  scene.add(new THREE.HemisphereLight('#ffffff','#a1aeaf',1.5));const light=new THREE.DirectionalLight('#ffffff',2);light.position.set(-8.4,3.12,9.84);light.castShadow=true;light.shadow.mapSize.set(2048,2048);light.shadow.camera.left=-1.92;light.shadow.camera.right=2.4;light.shadow.camera.top=2.04;light.shadow.camera.bottom=-2.52;light.shadow.camera.near=3.6;light.shadow.camera.far=15.84;light.shadow.bias=-.001;scene.add(light);
@@ -101,6 +101,7 @@ export async function createBook(host:HTMLElement,onChange:(index:number)=>void,
   else clearTimeout(prefetchTimer);
   prefetchTimer=null;
  };
+ const PREFETCH_RADIUS=6;
  const nextWorkPageId=():number=>{
   const curPages=spread(index);
   const centerId=curPages[0]?.id??0;
@@ -109,7 +110,7 @@ export async function createBook(host:HTMLElement,onChange:(index:number)=>void,
    const plate=tex[id];
    if(plate&&!plate.craftPending)continue;
    const d=Math.abs(id-centerId);
-   if(d<bestDist){bestDist=d;best=id;}
+   if(d<=PREFETCH_RADIUS&&d<bestDist){bestDist=d;best=id;}
   }
   return best;
  };

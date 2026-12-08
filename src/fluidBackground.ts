@@ -146,6 +146,22 @@ vec4 sampleBilinear(sampler2D tex, vec2 uv, vec2 texel) {
 }
 `;
 
+const ADVECTION_LINEAR_SHADER_SRC = `
+precision highp float;
+precision highp sampler2D;
+varying vec2 vUv;
+uniform sampler2D uVelocity;
+uniform sampler2D uSource;
+uniform vec2 uTexelSize;
+uniform float uDt;
+uniform float uDissipation;
+
+void main() {
+  vec2 backtraced = vUv - uDt * texture2D(uVelocity, vUv).xy * uTexelSize;
+  gl_FragColor = uDissipation * texture2D(uSource, backtraced);
+}
+`;
+
 const ADVECTION_SHADER_SRC = `
 precision highp float;
 precision highp sampler2D;
@@ -366,6 +382,11 @@ class FluidSolver {
   private readonly simInternalFormat: number;
   private readonly simFormat: number;
   private readonly simType: number;
+  private readonly scalarInternalFormat: number;
+  private readonly scalarFormat: number;
+  private readonly vec2InternalFormat: number;
+  private readonly vec2Format: number;
+  private readonly linearFiltering: boolean;
   private readonly programs: ShaderProgram[] = [];
   private readonly splatProgram: ShaderProgram;
   private readonly divergenceProgram: ShaderProgram;
@@ -393,7 +414,7 @@ class FluidSolver {
       antialias: false,
       depth: false,
       stencil: false,
-      powerPreference: 'high-performance',
+      powerPreference: 'default',
     };
     const gl2 = canvas.getContext('webgl2', contextAttrs);
     if (gl2 && gl2.getExtension('EXT_color_buffer_float')) {
@@ -401,6 +422,11 @@ class FluidSolver {
       this.simInternalFormat = gl2.RGBA16F;
       this.simFormat = gl2.RGBA;
       this.simType = gl2.HALF_FLOAT;
+      this.scalarInternalFormat = gl2.R16F;
+      this.scalarFormat = gl2.RED;
+      this.vec2InternalFormat = gl2.RG16F;
+      this.vec2Format = gl2.RG;
+      this.linearFiltering = true;
     } else {
       const gl1 = gl2 ?? canvas.getContext('webgl', contextAttrs);
       if (!gl1) throw new Error('WebGL is unavailable.');
@@ -411,6 +437,7 @@ class FluidSolver {
         this.simInternalFormat = gl1.RGBA;
         this.simFormat = gl1.RGBA;
         this.simType = halfFloatExt.HALF_FLOAT_OES;
+        this.linearFiltering = Boolean(gl1.getExtension('OES_texture_half_float_linear'));
       } else {
         if (!gl1.getExtension('OES_texture_float')) {
           throw new Error('Floating-point WebGL textures are unavailable.');
@@ -419,7 +446,12 @@ class FluidSolver {
         this.simInternalFormat = gl1.RGBA;
         this.simFormat = gl1.RGBA;
         this.simType = gl1.FLOAT;
+        this.linearFiltering = Boolean(gl1.getExtension('OES_texture_float_linear'));
       }
+      this.scalarInternalFormat = this.simInternalFormat;
+      this.scalarFormat = this.simFormat;
+      this.vec2InternalFormat = this.simInternalFormat;
+      this.vec2Format = this.simFormat;
     }
 
     const gl = this.gl;
@@ -435,7 +467,7 @@ class FluidSolver {
       this.divergenceProgram = register(DIVERGENCE_SHADER_SRC);
       this.pressureProgram = register(PRESSURE_SHADER_SRC);
       this.gradientSubtractProgram = register(GRADIENT_SUBTRACT_SHADER_SRC);
-      this.advectionProgram = register(ADVECTION_SHADER_SRC);
+      this.advectionProgram = register(this.linearFiltering ? ADVECTION_LINEAR_SHADER_SRC : ADVECTION_SHADER_SRC);
       this.glyphStateProgram = register(GLYPH_STATE_SHADER_SRC);
       this.glyphRenderProgram = register(GLYPH_RENDER_SHADER_SRC);
 
@@ -481,10 +513,37 @@ class FluidSolver {
     this.deleteTargets();
     this.gridColumns = sampleCols;
     this.gridRows = sampleRows;
-    this.dyeField = this.createPingPongTarget(simWidth, simHeight);
-    this.velocityField = this.createPingPongTarget(simWidth, simHeight);
-    this.divergenceField = this.createTarget(simWidth, simHeight);
-    this.pressureField = this.createPingPongTarget(simWidth, simHeight);
+    const advectFilter = this.linearFiltering ? this.gl.LINEAR : this.gl.NEAREST;
+    this.dyeField = this.createPingPongTarget(
+      simWidth,
+      simHeight,
+      this.scalarInternalFormat,
+      this.scalarFormat,
+      this.simType,
+      advectFilter,
+    );
+    this.velocityField = this.createPingPongTarget(
+      simWidth,
+      simHeight,
+      this.vec2InternalFormat,
+      this.vec2Format,
+      this.simType,
+      advectFilter,
+    );
+    this.divergenceField = this.createTarget(
+      simWidth,
+      simHeight,
+      this.scalarInternalFormat,
+      this.scalarFormat,
+      this.simType,
+    );
+    this.pressureField = this.createPingPongTarget(
+      simWidth,
+      simHeight,
+      this.scalarInternalFormat,
+      this.scalarFormat,
+      this.simType,
+    );
     this.glyphStateField = this.createPingPongTarget(
       sampleCols,
       sampleRows,
@@ -564,14 +623,18 @@ class FluidSolver {
     gl.useProgram(advect.program);
     gl.uniform1f(advect.uniforms.uDt, dt);
     gl.uniform2f(advect.uniforms.uTexelSize, velocity.texelSizeX, velocity.texelSizeY);
-    gl.uniform2f(advect.uniforms.uOutputTexel, velocity.texelSizeX, velocity.texelSizeY);
+    if (advect.uniforms.uOutputTexel) {
+      gl.uniform2f(advect.uniforms.uOutputTexel, velocity.texelSizeX, velocity.texelSizeY);
+    }
     gl.uniform1i(advect.uniforms.uVelocity, velocity.read().attach(0));
     gl.uniform1i(advect.uniforms.uSource, velocity.read().attach(0));
     gl.uniform1f(advect.uniforms.uDissipation, velocityDissipation);
     this.blit(velocity.write());
     velocity.swap();
 
-    gl.uniform2f(advect.uniforms.uOutputTexel, dye.texelSizeX, dye.texelSizeY);
+    if (advect.uniforms.uOutputTexel) {
+      gl.uniform2f(advect.uniforms.uOutputTexel, dye.texelSizeX, dye.texelSizeY);
+    }
     gl.uniform1i(advect.uniforms.uVelocity, velocity.read().attach(0));
     gl.uniform1i(advect.uniforms.uSource, dye.read().attach(1));
     gl.uniform1f(advect.uniforms.uDissipation, dyeDissipation);
@@ -649,6 +712,7 @@ class FluidSolver {
     internalFormat: number = this.simInternalFormat,
     format: number = this.simFormat,
     type: number = this.simType,
+    filter: number = this.gl.NEAREST,
   ): RenderTarget {
     const gl = this.gl;
     const texture = gl.createTexture();
@@ -661,8 +725,8 @@ class FluidSolver {
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, width, height, 0, format, type, null);
@@ -670,9 +734,15 @@ class FluidSolver {
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
-      gl.deleteFramebuffer(fbo);
-      gl.deleteTexture(texture);
-      throw new Error('The device cannot render the required WebGL framebuffer format.');
+      if (internalFormat !== this.simInternalFormat) {
+        gl.texImage2D(gl.TEXTURE_2D, 0, this.simInternalFormat, width, height, 0, this.simFormat, type, null);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+      }
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+        gl.deleteFramebuffer(fbo);
+        gl.deleteTexture(texture);
+        throw new Error('The device cannot render the required WebGL framebuffer format.');
+      }
     }
 
     gl.viewport(0, 0, width, height);
@@ -698,11 +768,12 @@ class FluidSolver {
     internalFormat: number = this.simInternalFormat,
     format: number = this.simFormat,
     type: number = this.simType,
+    filter: number = this.gl.NEAREST,
   ): PingPongTarget {
-    let front = this.createTarget(width, height, internalFormat, format, type);
+    let front = this.createTarget(width, height, internalFormat, format, type, filter);
     let back: RenderTarget;
     try {
-      back = this.createTarget(width, height, internalFormat, format, type);
+      back = this.createTarget(width, height, internalFormat, format, type, filter);
     } catch (error) {
       this.deleteTarget(front);
       throw error;
